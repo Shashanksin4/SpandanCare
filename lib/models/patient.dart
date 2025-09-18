@@ -1,0 +1,94 @@
+class Patient {
+  Patient({
+    required this.name,
+    required this.age,
+    required this.address,
+    required this.sex,
+    required this.maritalStatus,
+    required this.occupation,
+    required this.dateOfArrival,
+    required this.diagnosis,
+    required this.doctorId,
+    required this.telephoneNo,
+    required this.presentComplaint,
+    required this.pastHistory,
+    required this.parental,
+    this.patientId,
+    this.dateOfDeparture,
+    this.kioskIp,
+    this.kioskAddress,
+    this.familyUsername,
+    this.familyPassword,
+    this.createdAt,
+  });
+
+  final String? patientId; // Firestore doc id
+  final String name;
+  final int age;
+  final String address;
+  final String sex; // Male/Female/Other
+  final String maritalStatus; // Single/Married/Divorced/Widowed
+  final String occupation;
+  final DateTime dateOfArrival;
+  final DateTime? dateOfDeparture;
+  final String diagnosis;
+  final String doctorId;
+  final String telephoneNo;
+  final String? kioskIp;
+  final String? kioskAddress;
+  final String presentComplaint;
+  final String pastHistory;
+  final String parental;
+  final String? familyUsername; // Auto-generated
+  final String? familyPassword; // Auto-generated, to be changed by family
+  final DateTime? createdAt;
+
+  Map<String, Object?> toMap() {
+    return {
+      'name': name,
+      'age': age,
+      'address': address,
+      'sex': sex,
+      'maritalStatus': maritalStatus,
+      'occupation': occupation,
+      'dateOfArrival': dateOfArrival.toIso8601String(),
+      'dateOfDeparture': dateOfDeparture?.toIso8601String(),
+      'diagnosis': diagnosis,
+      'doctorId': doctorId,
+      'telephoneNo': telephoneNo,
+      'kioskIp': kioskIp,
+      'kioskAddress': kioskAddress,
+      'presentComplaint': presentComplaint,
+      'pastHistory': pastHistory,
+      'parental': parental,
+      'familyUsername': familyUsername,
+      'familyPassword': familyPassword,
+      'createdAt': (createdAt ?? DateTime.now()).toIso8601String(),
+    };
+  }
+
+  static Patient fromMap(String id, Map<String, Object?> data) {
+    return Patient(
+      patientId: id,
+      name: (data['name'] as String?) ?? '',
+      age: (data['age'] as int?) ?? 0,
+      address: (data['address'] as String?) ?? '',
+      sex: (data['sex'] as String?) ?? 'Other',
+      maritalStatus: (data['maritalStatus'] as String?) ?? 'Single',
+      occupation: (data['occupation'] as String?) ?? '',
+      dateOfArrival: DateTime.tryParse((data['dateOfArrival'] as String?) ?? '') ?? DateTime.now(),
+      dateOfDeparture: DateTime.tryParse((data['dateOfDeparture'] as String?) ?? ''),
+      diagnosis: (data['diagnosis'] as String?) ?? '',
+      doctorId: (data['doctorId'] as String?) ?? '',
+      telephoneNo: (data['telephoneNo'] as String?) ?? '',
+      kioskIp: data['kioskIp'] as String?,
+      kioskAddress: data['kioskAddress'] as String?,
+      presentComplaint: (data['presentComplaint'] as String?) ?? '',
+      pastHistory: (data['pastHistory'] as String?) ?? '',
+      parental: (data['parental'] as String?) ?? '',
+      familyUsername: data['familyUsername'] as String?,
+      familyPassword: data['familyPassword'] as String?,
+      createdAt: DateTime.tryParse((data['createdAt'] as String?) ?? ''),
+    );
+  }
+}
