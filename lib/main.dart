@@ -11,6 +11,7 @@ import 'screens/donation_detail_screen.dart';
 import 'screens/donation_receipt_preview.dart';
 import 'screens/patients_list_screen.dart';
 import 'screens/add_patient_screen.dart';
+import 'screens/change_password_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -61,6 +62,12 @@ class SpandanCareApp extends StatelessWidget {
           final args = settings.arguments as DonationReceiptPreviewArgs;
           return MaterialPageRoute(
             builder: (_) => DonationReceiptPreviewScreen(args: args),
+          );
+        }
+        if (settings.name == ChangePasswordScreen.routeName) {
+          final args = settings.arguments as ChangePasswordArgs;
+          return MaterialPageRoute(
+            builder: (_) => ChangePasswordScreen(args: args),
           );
         }
         return null;

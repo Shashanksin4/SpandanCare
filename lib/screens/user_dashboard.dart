@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'patient_detail_screen.dart';
 import 'login_screen.dart';
+import 'change_password_screen.dart';
 
 class UserDashboard extends StatelessWidget {
   const UserDashboard({super.key});
@@ -17,6 +18,7 @@ class UserDashboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String? username = ModalRoute.of(context)?.settings.arguments as String?;
     final List<_TileSpec> tiles = [
       _TileSpec('View Receipts', Icons.receipt_long),
       _TileSpec('Medicines', Icons.medication),
@@ -30,6 +32,16 @@ class UserDashboard extends StatelessWidget {
       appBar: AppBar(
         title: const Text('User Dashboard'),
         actions: [
+          if (username != null)
+            IconButton(
+              onPressed: () => Navigator.pushNamed(
+                context,
+                ChangePasswordScreen.routeName,
+                arguments: ChangePasswordArgs(username: username),
+              ),
+              icon: const Icon(Icons.lock_reset),
+              tooltip: 'Change Password',
+            ),
           IconButton(
             onPressed: () => Navigator.pushNamed(
               context,
