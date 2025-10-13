@@ -5,7 +5,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:open_file/open_file.dart';
 import 'dart:io';
+import 'dart:typed_data';
 import '../models/report.dart';
+import '../utils/robust_file_picker.dart';
 
 class ReportDetailsDialog extends StatelessWidget {
   const ReportDetailsDialog({super.key, required this.report});
@@ -349,7 +351,7 @@ class _AddReportDialogState extends State<AddReportDialog> {
       builder: (context) {
         final parameterController = TextEditingController();
         final valueController = TextEditingController();
-        
+
         return AlertDialog(
           title: const Text('Add Lab Value'),
           content: Column(
@@ -389,16 +391,44 @@ class _AddReportDialogState extends State<AddReportDialog> {
   }
 
   void _pickFile() async {
+    // Check file count limit
+    if (_attachments.where((att) => att.fileType == 'pdf' || att.fileType == 'doc').length >= 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Maximum 2 files allowed (PDF or DOC)')),
+      );
+      return;
+    }
+
     try {
-      FilePickerResult? result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
+      final result = await RobustFilePicker.pickFile(
         allowedExtensions: ['pdf', 'doc', 'docx'],
-        allowMultiple: false,
+        dialogTitle: 'Select PDF or DOC file',
       );
 
-      if (result != null && result.files.single.path != null) {
-        final file = File(result.files.single.path!);
-        await _uploadFile(file, result.files.single.name);
+      if (result != null && result.files.isNotEmpty) {
+        final file = result.files.first;
+        final fileName = RobustFilePicker.getFileName(file);
+
+        // Validate file type
+        if (!RobustFilePicker.isValidFileType(fileName, ['pdf', 'doc', 'docx'])) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Please select a PDF, DOC, or DOCX file')),
+          );
+          return;
+        }
+
+        // Get file bytes
+        final bytes = await RobustFilePicker.getFileBytes(file);
+
+        // Validate file size
+        if (!RobustFilePicker.isValidFileSize(bytes, 10)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('File size must be less than 10MB')),
+          );
+          return;
+        }
+
+        await _uploadFileFromBytes(bytes, fileName);
       }
     } catch (e) {
       if (mounted) {
@@ -410,18 +440,40 @@ class _AddReportDialogState extends State<AddReportDialog> {
   }
 
   void _pickImage() async {
-    try {
-      final ImagePicker picker = ImagePicker();
-      final XFile? image = await picker.pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1920,
-        maxHeight: 1080,
-        imageQuality: 85,
+    // Check image count limit
+    if (_attachments.where((att) => att.fileType == 'image').length >= 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Maximum 2 images allowed')),
       );
-      
+      return;
+    }
+
+    try {
+      final image = await RobustFilePicker.pickImage();
+
       if (image != null) {
-        final file = File(image.path);
-        await _uploadFile(file, image.name);
+        final fileName = RobustFilePicker.getFileName(image);
+
+        // Validate file type
+        if (!RobustFilePicker.isValidFileType(fileName, ['jpg', 'jpeg', 'png', 'gif'])) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Please select a JPG, PNG, or GIF image')),
+          );
+          return;
+        }
+
+        // Get file bytes
+        final bytes = await RobustFilePicker.getFileBytes(image);
+
+        // Validate file size
+        if (!RobustFilePicker.isValidFileSize(bytes, 10)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Image size must be less than 10MB')),
+          );
+          return;
+        }
+
+        await _uploadFileFromBytes(bytes, fileName);
       }
     } catch (e) {
       if (mounted) {
@@ -434,25 +486,99 @@ class _AddReportDialogState extends State<AddReportDialog> {
 
   Future<void> _uploadFile(File file, String fileName) async {
     try {
+      // Check file size (10MB limit)
+      final fileSize = await file.length();
+      if (fileSize > 10 * 1024 * 1024) { // 10MB in bytes
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('File size must be less than 10MB')),
+        );
+        return;
+      }
+
+      // Validate file type
+      final fileExtension = fileName.toLowerCase().split('.').last;
+      if (!['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'gif'].contains(fileExtension)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Only PDF, DOC, DOCX, JPG, PNG, GIF files are allowed')),
+        );
+        return;
+      }
+
       final storageRef = FirebaseStorage.instance.ref().child('reports/${widget.patientId}/${DateTime.now().millisecondsSinceEpoch}_$fileName');
       final uploadTask = storageRef.putFile(file);
       final snapshot = await uploadTask;
       final downloadUrl = await snapshot.ref.getDownloadURL();
-      final fileSize = await file.length();
 
       setState(() {
         _attachments.add(ReportAttachment(
           fileName: fileName,
           fileUrl: downloadUrl,
-          fileType: fileName.toLowerCase().endsWith('.pdf') ? 'pdf' : 'image',
+          fileType: ['pdf', 'doc', 'docx'].contains(fileExtension) ? fileExtension : 'image',
           uploadedAt: DateTime.now(),
           fileSize: fileSize,
         ));
       });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('File uploaded successfully')),
+      );
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error uploading file: $e')),
       );
+    }
+  }
+
+  Future<void> _uploadFileFromBytes(Uint8List bytes, String fileName) async {
+    try {
+      // Check file size (10MB limit)
+      final fileSize = bytes.length;
+      if (fileSize > 10 * 1024 * 1024) { // 10MB in bytes
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('File size must be less than 10MB')),
+          );
+        }
+        return;
+      }
+
+      // Validate file type
+      final fileExtension = fileName.toLowerCase().split('.').last;
+      if (!['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'gif'].contains(fileExtension)) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Only PDF, DOC, DOCX, JPG, PNG, GIF files are allowed')),
+          );
+        }
+        return;
+      }
+
+      final storageRef = FirebaseStorage.instance.ref().child('reports/${widget.patientId}/${DateTime.now().millisecondsSinceEpoch}_$fileName');
+      final uploadTask = storageRef.putData(bytes);
+      final snapshot = await uploadTask;
+      final downloadUrl = await snapshot.ref.getDownloadURL();
+
+      if (mounted) {
+        setState(() {
+          _attachments.add(ReportAttachment(
+            fileName: fileName,
+            fileUrl: downloadUrl,
+            fileType: ['pdf', 'doc', 'docx'].contains(fileExtension) ? fileExtension : 'image',
+            uploadedAt: DateTime.now(),
+            fileSize: fileSize,
+          ));
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('File uploaded successfully')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error uploading file: $e')),
+        );
+      }
     }
   }
 

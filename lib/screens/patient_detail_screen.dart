@@ -4,6 +4,7 @@ import '../models/prescription.dart';
 import '../models/report.dart';
 import 'prescription_dialogs.dart';
 import 'report_dialogs.dart';
+import 'daily_vitals_tab.dart';
 
 class PatientDetailArgs {
   const PatientDetailArgs({required this.patientId});
@@ -35,7 +36,7 @@ class PatientDetailScreen extends StatelessWidget {
         ),
         body: TabBarView(
           children: [
-            const _PlaceholderTab(label: 'Daily Vitals'),
+            DailyVitalsTab(patientId: args.patientId),
             const _PlaceholderTab(label: 'Medicine Log'),
             PrescriptionsTab(patientId: args.patientId),
             ReportsTab(patientId: args.patientId),
@@ -75,11 +76,27 @@ class _PrescriptionsTabState extends State<PrescriptionsTab> {
     return Scaffold(
       body: StreamBuilder<QuerySnapshot<Map<String, Object?>>>(
         stream: _prescriptions.where('patientId', isEqualTo: widget.patientId)
-            .orderBy('datePrescribed', descending: true)
             .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
+            // Enhanced error handling for index issues
+            String errorMessage = 'Error loading prescriptions';
+            if (snapshot.error.toString().contains('index')) {
+              errorMessage = 'Database index required. Please contact administrator.';
+            }
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.error_outline, size: 64, color: Colors.red),
+                  SizedBox(height: 16),
+                  Text(errorMessage, textAlign: TextAlign.center),
+                  SizedBox(height: 8),
+                  Text('Error: ${snapshot.error}',
+                      style: TextStyle(fontSize: 12, color: Colors.grey)),
+                ],
+              ),
+            );
           }
 
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -90,7 +107,11 @@ class _PrescriptionsTabState extends State<PrescriptionsTab> {
               .map((doc) => Prescription.fromMap(doc.id, doc.data()))
               .toList() ?? [];
 
+          // Sort prescriptions by date in descending order (newest first)
+          prescriptions.sort((a, b) => b.datePrescribed.compareTo(a.datePrescribed));  // ← Added this line
+
           if (prescriptions.isEmpty) {
+            // ... rest of your code
             return const Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -115,7 +136,7 @@ class _PrescriptionsTabState extends State<PrescriptionsTab> {
                   title: Text('Prescription ${index + 1}'),
                   subtitle: Text(
                     'Date: ${prescription.datePrescribed.day}/${prescription.datePrescribed.month}/${prescription.datePrescribed.year}\n'
-                    'Medications: ${prescription.medications.length}',
+                        'Medications: ${prescription.medications.length}',
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -155,6 +176,7 @@ class _PrescriptionsTabState extends State<PrescriptionsTab> {
       builder: (context) => AddPrescriptionDialog(patientId: widget.patientId),
     );
   }
+
 }
 
 class ReportsTab extends StatefulWidget {
@@ -174,11 +196,27 @@ class _ReportsTabState extends State<ReportsTab> {
     return Scaffold(
       body: StreamBuilder<QuerySnapshot<Map<String, Object?>>>(
         stream: _reports.where('patientId', isEqualTo: widget.patientId)
-            .orderBy('dateGenerated', descending: true)
             .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
+            // Enhanced error handling for index issues
+            String errorMessage = 'Error loading reports';
+            if (snapshot.error.toString().contains('index')) {
+              errorMessage = 'Database index required. Please contact administrator.';
+            }
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.error_outline, size: 64, color: Colors.red),
+                  SizedBox(height: 16),
+                  Text(errorMessage, textAlign: TextAlign.center),
+                  SizedBox(height: 8),
+                  Text('Error: ${snapshot.error}',
+                      style: TextStyle(fontSize: 12, color: Colors.grey)),
+                ],
+              ),
+            );
           }
 
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -188,6 +226,9 @@ class _ReportsTabState extends State<ReportsTab> {
           final reports = snapshot.data?.docs
               .map((doc) => Report.fromMap(doc.id, doc.data()))
               .toList() ?? [];
+
+          // Sort reports by date in descending order (newest first)
+          reports.sort((a, b) => b.dateGenerated.compareTo(a.dateGenerated));
 
           if (reports.isEmpty) {
             return const Center(
@@ -214,7 +255,7 @@ class _ReportsTabState extends State<ReportsTab> {
                   title: Text(report.title),
                   subtitle: Text(
                     'Type: ${report.reportType}\n'
-                    'Date: ${report.dateGenerated.day}/${report.dateGenerated.month}/${report.dateGenerated.year}',
+                        'Date: ${report.dateGenerated.day}/${report.dateGenerated.month}/${report.dateGenerated.year}',
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,

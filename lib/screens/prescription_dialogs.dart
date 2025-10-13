@@ -5,8 +5,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:open_file/open_file.dart';
 import 'dart:io';
+import 'dart:typed_data';
 import '../models/prescription.dart';
 import '../models/report.dart';
+import '../utils/robust_file_picker.dart';
 
 class PrescriptionDetailsDialog extends StatelessWidget {
   const PrescriptionDetailsDialog({super.key, required this.prescription});
@@ -211,9 +213,9 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
                         children: [
                           Expanded(
                             child: ListTile(
-                              title: Text(_followUpDate == null 
-                                ? 'Follow-up Date (Optional)' 
-                                : 'Follow-up: ${_followUpDate!.day}/${_followUpDate!.month}/${_followUpDate!.year}'),
+                              title: Text(_followUpDate == null
+                                  ? 'Follow-up Date (Optional)'
+                                  : 'Follow-up: ${_followUpDate!.day}/${_followUpDate!.month}/${_followUpDate!.year}'),
                               trailing: const Icon(Icons.calendar_today),
                               onTap: () async {
                                 final date = await showDatePicker(
@@ -280,34 +282,46 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Attachments:', style: TextStyle(fontWeight: FontWeight.bold)),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Attachments:', style: TextStyle(fontWeight: FontWeight.bold)),
+                              Text(
+                                'Files: ${_attachments.where((att) => att.fileType == 'pdf' || att.fileType == 'doc').length}/2 • Images: ${_attachments.where((att) => att.fileType == 'image').length}/2',
+                                style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                              ),
+                            ],
+                          ),
                           Row(
                             children: [
                               IconButton(
-                                onPressed: _pickFile,
+                                onPressed: _attachments.where((att) => att.fileType == 'pdf' || att.fileType == 'doc').length >= 2 ? null : _pickFile,
                                 icon: const Icon(Icons.attach_file),
-                                tooltip: 'Pick File',
+                                tooltip: 'Pick File (PDF/DOC, max 2, 10MB)',
                               ),
                               IconButton(
-                                onPressed: _pickImage,
+                                onPressed: _attachments.where((att) => att.fileType == 'image').length >= 2 ? null : _pickImage,
                                 icon: const Icon(Icons.image),
-                                tooltip: 'Pick Image',
+                                tooltip: 'Pick Image (max 2, 10MB)',
                               ),
                             ],
                           ),
                         ],
                       ),
-                      ..._attachments.map((attachment) => Card(
-                        child: ListTile(
-                          leading: Icon(_getFileIcon(attachment.fileType)),
-                          title: Text(attachment.fileName),
-                          subtitle: Text('${attachment.fileType.toUpperCase()} • ${_formatFileSize(attachment.fileSize)}'),
-                          trailing: IconButton(
-                            onPressed: () => setState(() => _attachments.remove(attachment)),
-                            icon: const Icon(Icons.delete),
+                      ..._attachments.map((attachment) {
+                        print('DEBUG: Displaying attachment: ${attachment.fileName} (${attachment.fileType})');
+                        return Card(
+                          child: ListTile(
+                            leading: Icon(_getFileIcon(attachment.fileType)),
+                            title: Text(attachment.fileName),
+                            subtitle: Text('${attachment.fileType.toUpperCase()} • ${_formatFileSize(attachment.fileSize)}'),
+                            trailing: IconButton(
+                              onPressed: () => setState(() => _attachments.remove(attachment)),
+                              icon: const Icon(Icons.delete),
+                            ),
                           ),
-                        ),
-                      )),
+                        );
+                      }),
                     ],
                   ),
                 ),
@@ -346,16 +360,44 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
   }
 
   void _pickFile() async {
+    // Check file count limit
+    if (_attachments.where((att) => att.fileType == 'pdf' || att.fileType == 'doc').length >= 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Maximum 2 files allowed (PDF or DOC)')),
+      );
+      return;
+    }
+
     try {
-      FilePickerResult? result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
+      final result = await RobustFilePicker.pickFile(
         allowedExtensions: ['pdf', 'doc', 'docx'],
-        allowMultiple: false,
+        dialogTitle: 'Select PDF or DOC file',
       );
 
-      if (result != null && result.files.single.path != null) {
-        final file = File(result.files.single.path!);
-        await _uploadFile(file, result.files.single.name);
+      if (result != null && result.files.isNotEmpty) {
+        final file = result.files.first;
+        final fileName = RobustFilePicker.getFileName(file);
+
+        // Validate file type
+        if (!RobustFilePicker.isValidFileType(fileName, ['pdf', 'doc', 'docx'])) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Please select a PDF, DOC, or DOCX file')),
+          );
+          return;
+        }
+
+        // Get file bytes
+        final bytes = await RobustFilePicker.getFileBytes(file);
+
+        // Validate file size
+        if (!RobustFilePicker.isValidFileSize(bytes, 10)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('File size must be less than 10MB')),
+          );
+          return;
+        }
+
+        await _uploadFileFromBytes(bytes, fileName);
       }
     } catch (e) {
       if (mounted) {
@@ -367,18 +409,40 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
   }
 
   void _pickImage() async {
-    try {
-      final ImagePicker picker = ImagePicker();
-      final XFile? image = await picker.pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1920,
-        maxHeight: 1080,
-        imageQuality: 85,
+    // Check image count limit
+    if (_attachments.where((att) => att.fileType == 'image').length >= 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Maximum 2 images allowed')),
       );
-      
+      return;
+    }
+
+    try {
+      final image = await RobustFilePicker.pickImage();
+
       if (image != null) {
-        final file = File(image.path);
-        await _uploadFile(file, image.name);
+        final fileName = RobustFilePicker.getFileName(image);
+
+        // Validate file type
+        if (!RobustFilePicker.isValidFileType(fileName, ['jpg', 'jpeg', 'png', 'gif'])) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Please select a JPG, PNG, or GIF image')),
+          );
+          return;
+        }
+
+        // Get file bytes
+        final bytes = await RobustFilePicker.getFileBytes(image);
+
+        // Validate file size
+        if (!RobustFilePicker.isValidFileSize(bytes, 10)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Image size must be less than 10MB')),
+          );
+          return;
+        }
+
+        await _uploadFileFromBytes(bytes, fileName);
       }
     } catch (e) {
       if (mounted) {
@@ -391,25 +455,101 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
 
   Future<void> _uploadFile(File file, String fileName) async {
     try {
+      // Check file size (10MB limit)
+      final fileSize = await file.length();
+      if (fileSize > 10 * 1024 * 1024) { // 10MB in bytes
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('File size must be less than 10MB')),
+        );
+        return;
+      }
+
+      // Validate file type
+      final fileExtension = fileName.toLowerCase().split('.').last;
+      if (!['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'gif'].contains(fileExtension)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Only PDF, DOC, DOCX, JPG, PNG, GIF files are allowed')),
+        );
+        return;
+      }
+
       final storageRef = FirebaseStorage.instance.ref().child('prescriptions/${widget.patientId}/${DateTime.now().millisecondsSinceEpoch}_$fileName');
       final uploadTask = storageRef.putFile(file);
       final snapshot = await uploadTask;
       final downloadUrl = await snapshot.ref.getDownloadURL();
-      final fileSize = await file.length();
 
       setState(() {
         _attachments.add(PrescriptionAttachment(
           fileName: fileName,
           fileUrl: downloadUrl,
-          fileType: fileName.toLowerCase().endsWith('.pdf') ? 'pdf' : 'image',
+          fileType: _getFileTypeFromExtension(fileExtension),
           uploadedAt: DateTime.now(),
           fileSize: fileSize,
         ));
       });
+
+      print('DEBUG: File uploaded successfully. Attachments count: ${_attachments.length}');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('File uploaded successfully')),
+      );
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error uploading file: $e')),
       );
+    }
+  }
+
+  Future<void> _uploadFileFromBytes(Uint8List bytes, String fileName) async {
+    try {
+      // Check file size (10MB limit)
+      final fileSize = bytes.length;
+      if (fileSize > 10 * 1024 * 1024) { // 10MB in bytes
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('File size must be less than 10MB')),
+          );
+        }
+        return;
+      }
+
+      // Validate file type
+      final fileExtension = fileName.toLowerCase().split('.').last;
+      if (!['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'gif'].contains(fileExtension)) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Only PDF, DOC, DOCX, JPG, PNG, GIF files are allowed')),
+          );
+        }
+        return;
+      }
+
+      final storageRef = FirebaseStorage.instance.ref().child('prescriptions/${widget.patientId}/${DateTime.now().millisecondsSinceEpoch}_$fileName');
+      final uploadTask = storageRef.putData(bytes);
+      final snapshot = await uploadTask;
+      final downloadUrl = await snapshot.ref.getDownloadURL();
+
+      if (mounted) {
+        setState(() {
+          _attachments.add(PrescriptionAttachment(
+            fileName: fileName,
+            fileUrl: downloadUrl,
+            fileType: _getFileTypeFromExtension(fileExtension),
+            uploadedAt: DateTime.now(),
+            fileSize: fileSize,
+          ));
+        });
+
+        print('DEBUG: File uploaded successfully. Attachments count: ${_attachments.length}');
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('File uploaded successfully')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error uploading file: $e')),
+        );
+      }
     }
   }
 
@@ -425,9 +565,9 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
     // Validate that all medications have required fields
     for (int i = 0; i < _medications.length; i++) {
       final med = _medications[i];
-      if (med['name']?.isEmpty == true || 
-          med['dosage']?.isEmpty == true || 
-          med['frequency']?.isEmpty == true || 
+      if (med['name']?.isEmpty == true ||
+          med['dosage']?.isEmpty == true ||
+          med['frequency']?.isEmpty == true ||
           med['duration']?.isEmpty == true) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Please fill all fields for medication ${i + 1}')),
@@ -490,5 +630,16 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
     if (size < 1024) return '$size B';
     if (size < 1024 * 1024) return '${(size / 1024).toStringAsFixed(1)} KB';
     return '${(size / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  String _getFileTypeFromExtension(String extension) {
+    final ext = extension.toLowerCase();
+    if (['pdf', 'doc', 'docx'].contains(ext)) {
+      return ext;
+    } else if (['jpg', 'jpeg', 'png', 'gif'].contains(ext)) {
+      return 'image';
+    } else {
+      return 'unknown';
+    }
   }
 }
