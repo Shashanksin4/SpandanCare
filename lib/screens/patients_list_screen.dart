@@ -4,19 +4,36 @@ import '../models/patient.dart';
 import 'patient_detail_screen.dart';
 import 'add_patient_screen.dart';
 
-class PatientsListScreen extends StatelessWidget {
-  const PatientsListScreen({super.key});
+class PatientsListScreen extends StatefulWidget {
+  const PatientsListScreen({super.key, this.isStaff = false, this.username});
+  final bool isStaff;
+  final String? username;
   static const String routeName = '/patients';
+
+  @override
+  State<PatientsListScreen> createState() => _PatientsListScreenState();
+}
+
+class _PatientsListScreenState extends State<PatientsListScreen> {
+  bool _isStaff = false;
+  String? _username;
 
   CollectionReference<Map<String, Object?>> get _patients =>
       FirebaseFirestore.instance.collection('patients');
+
+  @override
+  void initState() {
+    super.initState();
+    _isStaff = widget.isStaff;
+    _username = widget.username;
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Patients'),
-        actions: [
+        actions: _isStaff ? null : [
           IconButton(
             onPressed: () => Navigator.pushNamed(context, AddPatientScreen.routeName),
             icon: const Icon(Icons.person_add),
@@ -78,7 +95,11 @@ class PatientsListScreen extends StatelessWidget {
                     Navigator.pushNamed(
                       context,
                       PatientDetailScreen.routeName,
-                      arguments: PatientDetailArgs(patientId: patient.patientId ?? docs[index].id),
+                      arguments: PatientDetailArgs(
+                        patientId: patient.patientId ?? docs[index].id,
+                        isStaff: _isStaff,
+                        currentUsername: _username,
+                      ),
                     );
                   },
                 ),
@@ -87,7 +108,7 @@ class PatientsListScreen extends StatelessWidget {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: _isStaff ? null : FloatingActionButton(
         onPressed: () => Navigator.pushNamed(context, AddPatientScreen.routeName),
         child: const Icon(Icons.person_add),
       ),

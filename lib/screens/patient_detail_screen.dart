@@ -7,8 +7,14 @@ import 'report_dialogs.dart';
 import 'daily_vitals_tab.dart';
 
 class PatientDetailArgs {
-  const PatientDetailArgs({required this.patientId});
+  const PatientDetailArgs({
+    required this.patientId,
+    this.isStaff = false,
+    this.currentUsername,
+  });
   final String patientId;
+  final bool isStaff;
+  final String? currentUsername;
 }
 
 class PatientDetailScreen extends StatelessWidget {
@@ -19,6 +25,20 @@ class PatientDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (args.isStaff) {
+      // Staff only sees daily vitals tab
+      return Scaffold(
+        appBar: AppBar(
+          title: Text('Patient ${args.patientId}'),
+        ),
+        body: DailyVitalsTab(
+          patientId: args.patientId,
+          isStaff: args.isStaff,
+          currentUsername: args.currentUsername,
+        ),
+      );
+    }
+    
     return DefaultTabController(
       length: 4,
       child: Scaffold(
@@ -36,7 +56,11 @@ class PatientDetailScreen extends StatelessWidget {
         ),
         body: TabBarView(
           children: [
-            DailyVitalsTab(patientId: args.patientId),
+            DailyVitalsTab(
+              patientId: args.patientId,
+              isStaff: args.isStaff,
+              currentUsername: args.currentUsername,
+            ),
             const _PlaceholderTab(label: 'Medicine Log'),
             PrescriptionsTab(patientId: args.patientId),
             ReportsTab(patientId: args.patientId),

@@ -91,69 +91,22 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
         presentComplaint: _presentComplaint.text.trim(),
         pastHistory: _pastHistory.text.trim(),
         parental: _parental.text.trim(),
-        familyUsername: familyUsername,
-        familyPassword: familyPassword,
+        familyUsername: null, // Family role removed
+        familyPassword: null,
       );
 
       // Add patient to Firestore
-      final patientRef = await _patients.add(patient.toMap());
-      
-      // Create family user account
-      final familyUser = AppUser(
-        username: familyUsername,
-        passwordHash: sha256.convert(utf8.encode(familyPassword)).toString(),
-        role: 'Family',
-        patientId: patientRef.id, // Link to the patient
-      );
-      await _users.add(familyUser.toMap());
+      await _patients.add(patient.toMap());
 
       if (!mounted) return;
       
-      // Show dialog with family credentials
-      await showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          title: const Text('Patient Added Successfully'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Family login credentials have been generated:'),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.grey[100],
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Username: $familyUsername', style: const TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    Text('Password: $familyPassword', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Please share these credentials with the family member. They can change the password after first login.',
-                style: TextStyle(fontSize: 12, color: Colors.grey),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop(); // Close dialog
-                Navigator.of(context).pop(); // Go back to previous screen
-              },
-              child: const Text('OK'),
-            ),
-          ],
-        ),
+      // Show success message
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Patient added successfully')),
       );
+      
+      // Go back to previous screen
+      Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

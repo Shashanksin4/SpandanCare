@@ -3,6 +3,7 @@ import 'patient_detail_screen.dart';
 import 'donations_screen.dart';
 import 'patients_list_screen.dart';
 import 'add_patient_screen.dart';
+import 'staff_list_screen.dart';
 import 'login_screen.dart';
 
 class AdminDashboard extends StatelessWidget {
@@ -46,6 +47,13 @@ class AdminDashboard extends StatelessWidget {
             icon: Icons.person_add_alt_1,
             onTap: () => Navigator.pushNamed(context, AddPatientScreen.routeName),
             subtitle: 'Register new patient',
+          ),
+          const SizedBox(height: 12),
+          _AdminCard(
+            title: 'Staff Management',
+            icon: Icons.medical_services,
+            onTap: () => Navigator.pushNamed(context, StaffListScreen.routeName),
+            subtitle: 'View and manage staff members',
           ),
           const SizedBox(height: 12),
           _AdminCard(

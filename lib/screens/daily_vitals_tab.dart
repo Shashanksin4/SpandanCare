@@ -3,8 +3,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/daily_vitals.dart';
 
 class DailyVitalsTab extends StatefulWidget {
-  const DailyVitalsTab({super.key, required this.patientId});
+  const DailyVitalsTab({super.key, required this.patientId, this.isStaff = false, this.currentUsername});
   final String patientId;
+  final bool isStaff;
+  final String? currentUsername;
 
   @override
   State<DailyVitalsTab> createState() => _DailyVitalsTabState();
@@ -133,14 +135,16 @@ class _DailyVitalsTabState extends State<DailyVitalsTab> {
       child: DataTable(
         columnSpacing: 20,
         headingRowColor: MaterialStateProperty.all(Colors.grey[100]),
-        columns: const [
-          DataColumn(label: Text('Date', style: TextStyle(fontWeight: FontWeight.bold))),
-          DataColumn(label: Text('Pulse\n(bpm)', style: TextStyle(fontWeight: FontWeight.bold))),
-          DataColumn(label: Text('Blood Pressure\n(mmHg)', style: TextStyle(fontWeight: FontWeight.bold))),
-          DataColumn(label: Text('Total Feeding\n(ml)', style: TextStyle(fontWeight: FontWeight.bold))),
-          DataColumn(label: Text('Input\n(ml)', style: TextStyle(fontWeight: FontWeight.bold))),
-          DataColumn(label: Text('Urine Output\n(ml)', style: TextStyle(fontWeight: FontWeight.bold))),
-          DataColumn(label: Text('Actions', style: TextStyle(fontWeight: FontWeight.bold))),
+        columns: [
+          const DataColumn(label: Text('Date', style: TextStyle(fontWeight: FontWeight.bold))),
+          const DataColumn(label: Text('Pulse\n(bpm)', style: TextStyle(fontWeight: FontWeight.bold))),
+          const DataColumn(label: Text('Blood Pressure\n(mmHg)', style: TextStyle(fontWeight: FontWeight.bold))),
+          const DataColumn(label: Text('Total Feeding\n(ml)', style: TextStyle(fontWeight: FontWeight.bold))),
+          const DataColumn(label: Text('Input\n(ml)', style: TextStyle(fontWeight: FontWeight.bold))),
+          const DataColumn(label: Text('Urine Output\n(ml)', style: TextStyle(fontWeight: FontWeight.bold))),
+          const DataColumn(label: Text('Recorded By', style: TextStyle(fontWeight: FontWeight.bold))),
+          if (!widget.isStaff)
+            const DataColumn(label: Text('Actions', style: TextStyle(fontWeight: FontWeight.bold))),
         ],
         rows: vitals.map((vital) => DataRow(
           cells: [
@@ -152,19 +156,21 @@ class _DailyVitalsTabState extends State<DailyVitalsTab> {
             DataCell(Text(vital.totalFeeding.toStringAsFixed(1))),
             DataCell(Text(vital.input.toStringAsFixed(1))),
             DataCell(Text(vital.urineOutput.toStringAsFixed(1))),
-            DataCell(Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.edit, size: 16),
-                  onPressed: () => _showEditVitalsDialog(context, vital),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete, size: 16, color: Colors.red),
-                  onPressed: () => _deleteVitals(vital),
-                ),
-              ],
-            )),
+            DataCell(Text(vital.recordedBy ?? 'Unknown')),
+            if (!widget.isStaff)
+              DataCell(Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.edit, size: 16),
+                    onPressed: () => _showEditVitalsDialog(context, vital),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete, size: 16, color: Colors.red),
+                    onPressed: () => _deleteVitals(vital),
+                  ),
+                ],
+              )),
           ],
         )).toList(),
       ),
@@ -174,18 +180,29 @@ class _DailyVitalsTabState extends State<DailyVitalsTab> {
   void _showAddVitalsDialog(BuildContext context) {
     showDialog(
       context: context,
-      builder: (context) => AddVitalsDialog(patientId: widget.patientId),
+      builder: (context) => AddVitalsDialog(
+        patientId: widget.patientId,
+        isStaff: widget.isStaff,
+        currentUsername: widget.currentUsername,
+      ),
     );
   }
 
   void _showEditVitalsDialog(BuildContext context, DailyVitals vital) {
+    if (widget.isStaff) return; // Staff cannot edit
     showDialog(
       context: context,
-      builder: (context) => AddVitalsDialog(patientId: widget.patientId, existingVital: vital),
+      builder: (context) => AddVitalsDialog(
+        patientId: widget.patientId,
+        existingVital: vital,
+        isStaff: widget.isStaff,
+        currentUsername: widget.currentUsername,
+      ),
     );
   }
 
   void _deleteVitals(DailyVitals vital) async {
+    if (widget.isStaff) return; // Staff cannot delete
     try {
       await _vitals.doc(vital.vitalsId).delete();
       if (mounted) {
@@ -204,9 +221,11 @@ class _DailyVitalsTabState extends State<DailyVitalsTab> {
 }
 
 class AddVitalsDialog extends StatefulWidget {
-  const AddVitalsDialog({super.key, required this.patientId, this.existingVital});
+  const AddVitalsDialog({super.key, required this.patientId, this.existingVital, this.isStaff = false, this.currentUsername});
   final String patientId;
   final DailyVitals? existingVital;
+  final bool isStaff;
+  final String? currentUsername;
 
   @override
   State<AddVitalsDialog> createState() => _AddVitalsDialogState();
@@ -234,6 +253,9 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
     super.initState();
     if (widget.existingVital != null) {
       _populateFields();
+    } else if (widget.currentUsername != null) {
+      // Pre-fill recordedBy with current username
+      _recordedByController.text = widget.currentUsername!;
     }
   }
 
@@ -441,6 +463,7 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
                           labelText: 'Recorded By (Doctor/Nurse ID)',
                           hintText: 'e.g., Dr. Smith',
                         ),
+                        enabled: !widget.isStaff,
                         validator: (value) => value?.isEmpty == true ? 'Required' : null,
                       ),
 
@@ -499,11 +522,14 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
         recordedBy: _recordedByController.text.trim(),
       );
 
-      if (widget.existingVital != null) {
-        // Update existing vital
+      if (widget.existingVital != null && !widget.isStaff) {
+        // Update existing vital (only admin can edit)
         await _vitals.doc(widget.existingVital!.vitalsId).update(vital.toMap());
+      } else if (!widget.isStaff) {
+        // Add new vital as admin
+        await _vitals.add(vital.toMap());
       } else {
-        // Add new vital
+        // Staff can only add new vitals
         await _vitals.add(vital.toMap());
       }
 

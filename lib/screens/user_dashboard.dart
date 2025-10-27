@@ -37,7 +37,7 @@ class UserDashboard extends StatelessWidget {
               onPressed: () => Navigator.pushNamed(
                 context,
                 ChangePasswordScreen.routeName,
-                arguments: ChangePasswordArgs(username: username),
+                arguments: username,
               ),
               icon: const Icon(Icons.lock_reset),
               tooltip: 'Change Password',

@@ -5,12 +5,16 @@ import 'firebase_options.dart';
 import 'screens/login_screen.dart';
 import 'screens/user_dashboard.dart';
 import 'screens/admin_dashboard.dart';
+import 'screens/staff_dashboard.dart';
 import 'screens/patient_detail_screen.dart';
 import 'screens/donations_screen.dart';
 import 'screens/donation_detail_screen.dart';
 import 'screens/donation_receipt_preview.dart';
 import 'screens/patients_list_screen.dart';
 import 'screens/add_patient_screen.dart';
+import 'screens/staff_list_screen.dart';
+import 'screens/add_staff_screen.dart';
+import 'screens/staff_detail_screen.dart';
 import 'screens/change_password_screen.dart';
 
 void main() async {
@@ -39,8 +43,11 @@ class SpandanCareApp extends StatelessWidget {
         LoginScreen.routeName: (_) => const LoginScreen(),
         UserDashboard.routeName: (_) => const UserDashboard(),
         AdminDashboard.routeName: (_) => const AdminDashboard(),
+        StaffDashboard.routeName: (_) => const StaffDashboard(),
         PatientsListScreen.routeName: (_) => const PatientsListScreen(),
         AddPatientScreen.routeName: (_) => const AddPatientScreen(),
+        StaffListScreen.routeName: (_) => const StaffListScreen(),
+        AddStaffScreen.routeName: (_) => const AddStaffScreen(),
         DonationsScreen.routeName: (_) => const DonationsScreen(),
       },
       onGenerateRoute: (settings) {
@@ -64,10 +71,12 @@ class SpandanCareApp extends StatelessWidget {
             builder: (_) => DonationReceiptPreviewScreen(args: args),
           );
         }
-        if (settings.name == ChangePasswordScreen.routeName) {
-          final args = settings.arguments as ChangePasswordArgs;
+        if (settings.name == StaffDetailScreen.routeName) {
+          final args = settings.arguments as StaffDetailArgs?;
           return MaterialPageRoute(
-            builder: (_) => ChangePasswordScreen(args: args),
+            builder: (_) => StaffDetailScreen(
+              args: args ?? const StaffDetailArgs(staffId: 'demo'),
+            ),
           );
         }
         return null;
