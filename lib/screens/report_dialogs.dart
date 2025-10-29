@@ -15,10 +15,14 @@ class ReportDetailsDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final isMobile = screenWidth < 600;
+    
     return Dialog(
       child: Container(
-        width: MediaQuery.of(context).size.width * 0.9,
-        height: MediaQuery.of(context).size.height * 0.8,
+        width: isMobile ? screenWidth * 0.95 : screenWidth * 0.7,
+        height: isMobile ? screenHeight * 0.9 : screenHeight * 0.8,
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -136,15 +140,13 @@ class AddReportDialog extends StatefulWidget {
 class _AddReportDialogState extends State<AddReportDialog> {
   final _formKey = GlobalKey<FormState>();
   final TextEditingController _title = TextEditingController();
-  final TextEditingController _content = TextEditingController();
   final TextEditingController _doctorId = TextEditingController();
-  final TextEditingController _observations = TextEditingController();
-  final TextEditingController _recommendations = TextEditingController();
   String _reportType = 'Lab Report';
   DateTime _dateGenerated = DateTime.now();
-  final Map<String, dynamic> _labValues = {};
   final List<ReportAttachment> _attachments = [];
   bool _isLoading = false;
+  bool _isUploading = false;
+  double? _uploadProgress; // 0.0 - 1.0
 
   final List<String> _reportTypes = [
     'Lab Report',
@@ -157,15 +159,22 @@ class _AddReportDialogState extends State<AddReportDialog> {
     'Other',
   ];
 
+  bool get _hasPdf => _attachments.any((att) => att.fileType == 'pdf' || att.fileType == 'doc' || att.fileType == 'docx');
+  int get _imageCount => _attachments.where((att) => att.fileType == 'image').length;
+
   CollectionReference<Map<String, Object?>> get _reports =>
       FirebaseFirestore.instance.collection('reports');
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final isMobile = screenWidth < 600;
+    
     return Dialog(
       child: Container(
-        width: MediaQuery.of(context).size.width * 0.9,
-        height: MediaQuery.of(context).size.height * 0.8,
+        width: isMobile ? screenWidth * 0.95 : screenWidth * 0.7,
+        height: isMobile ? screenHeight * 0.9 : screenHeight * 0.8,
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
@@ -197,34 +206,9 @@ class _AddReportDialogState extends State<AddReportDialog> {
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
-                        controller: _title,
-                        decoration: const InputDecoration(labelText: 'Title'),
-                        validator: (value) => value?.isEmpty == true ? 'Required' : null,
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
                         controller: _doctorId,
                         decoration: const InputDecoration(labelText: 'Doctor ID'),
                         validator: (value) => value?.isEmpty == true ? 'Required' : null,
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _content,
-                        decoration: const InputDecoration(labelText: 'Content'),
-                        maxLines: 4,
-                        validator: (value) => value?.isEmpty == true ? 'Required' : null,
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _observations,
-                        decoration: const InputDecoration(labelText: 'Observations (Optional)'),
-                        maxLines: 3,
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _recommendations,
-                        decoration: const InputDecoration(labelText: 'Recommendations (Optional)'),
-                        maxLines: 3,
                       ),
                       const SizedBox(height: 16),
                       ListTile(
@@ -242,83 +226,118 @@ class _AddReportDialogState extends State<AddReportDialog> {
                           }
                         },
                       ),
+                      const SizedBox(height: 24),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.shade50,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.blue.shade200),
+                        ),
+                        child: Column(
+                          children: [
+                            const Text(
+                              'Upload Documents',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              _hasPdf 
+                                ? 'PDF/DOC uploaded. No images allowed.'
+                                : 'Maximum 5 images allowed (5MB each)',
+                              style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
                       const SizedBox(height: 16),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Lab Values (Optional):', style: TextStyle(fontWeight: FontWeight.bold)),
-                          TextButton.icon(
-                            onPressed: _addLabValue,
-                            icon: const Icon(Icons.add),
-                            label: const Text('Add'),
-                          ),
-                        ],
-                      ),
-                      ..._labValues.entries.map((entry) => Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Row(
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: TextFormField(
-                                  initialValue: entry.key,
-                                  decoration: const InputDecoration(labelText: 'Parameter'),
-                                  onChanged: (value) {
-                                    if (value != entry.key) {
-                                      _labValues.remove(entry.key);
-                                      _labValues[value] = entry.value;
-                                    }
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: TextFormField(
-                                  initialValue: entry.value.toString(),
-                                  decoration: const InputDecoration(labelText: 'Value'),
-                                  onChanged: (value) => _labValues[entry.key] = value,
-                                ),
-                              ),
-                              IconButton(
-                                onPressed: () => setState(() => _labValues.remove(entry.key)),
-                                icon: const Icon(Icons.delete),
-                              ),
+                              const Text('Files:', style: TextStyle(fontWeight: FontWeight.bold)),
+                              if (_hasPdf)
+                                Text('PDF: 1/1', style: TextStyle(fontSize: 12, color: Colors.blue[700]))
+                              else
+                                Text('Images: $_imageCount/5', style: TextStyle(fontSize: 12, color: Colors.blue[700])),
                             ],
                           ),
-                        ),
-                      )),
-                      const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text('Attachments:', style: TextStyle(fontWeight: FontWeight.bold)),
                           Row(
                             children: [
-                              IconButton(
-                                onPressed: _pickFile,
-                                icon: const Icon(Icons.attach_file),
-                                tooltip: 'Pick File',
-                              ),
-                              IconButton(
-                                onPressed: _pickImage,
-                                icon: const Icon(Icons.image),
-                                tooltip: 'Pick Image',
-                              ),
+                              if (!_hasPdf) ...[
+                                IconButton(
+                                  onPressed: _imageCount >= 5 ? null : _pickImage,
+                                  icon: const Icon(Icons.image),
+                                  tooltip: 'Pick Image (max 5, 5MB each)',
+                                ),
+                                IconButton(
+                                  onPressed: _imageCount >= 5 ? null : _captureImage,
+                                  icon: const Icon(Icons.camera_alt),
+                                  tooltip: 'Capture Image (Camera)',
+                                ),
+                              ],
+                              if (_imageCount == 0) ...[
+                                IconButton(
+                                  onPressed: _pickFile,
+                                  icon: const Icon(Icons.attach_file),
+                                  tooltip: 'Pick PDF/DOC (1 file, 10MB)',
+                                ),
+                              ],
                             ],
                           ),
                         ],
                       ),
-                      ..._attachments.map((attachment) => Card(
-                        child: ListTile(
-                          leading: Icon(_getFileIcon(attachment.fileType)),
-                          title: Text(attachment.fileName),
-                          subtitle: Text('${attachment.fileType.toUpperCase()} • ${_formatFileSize(attachment.fileSize)}'),
-                          trailing: IconButton(
-                            onPressed: () => setState(() => _attachments.remove(attachment)),
-                            icon: const Icon(Icons.delete),
+                      if (_attachments.isNotEmpty)
+                        ..._attachments.asMap().entries.map((entry) {
+                          final attachment = entry.value;
+                          return Card(
+                            key: ValueKey('${attachment.fileName}_${entry.key}'),
+                            child: ListTile(
+                              leading: Icon(_getFileIcon(attachment.fileType)),
+                              title: Text(attachment.fileName),
+                              subtitle: Text('${attachment.fileType.toUpperCase()} • ${_formatFileSize(attachment.fileSize)}'),
+                              trailing: IconButton(
+                                onPressed: () {
+                                  setState(() {
+                                    _attachments.removeAt(entry.key);
+                                  });
+                                },
+                                icon: const Icon(Icons.delete),
+                              ),
+                            ),
+                          );
+                        }),
+                    if (_isUploading) ...[
+                      const SizedBox(height: 12),
+                      LinearProgressIndicator(value: _uploadProgress),
+                      const SizedBox(height: 4),
+                      Text(
+                        _uploadProgress == null
+                            ? 'Uploading...'
+                            : 'Uploading ${(100 * (_uploadProgress ?? 0)).toStringAsFixed(0)}%',
+                        style: TextStyle(color: Colors.grey[700], fontSize: 12),
+                      ),
+                    ],
+                      if (_attachments.isEmpty) ...[
+                        const SizedBox(height: 40),
+                        Center(
+                          child: Column(
+                            children: [
+                              Icon(Icons.upload_file, size: 64, color: Colors.grey[400]),
+                              const SizedBox(height: 16),
+                              Text('No files uploaded', style: TextStyle(color: Colors.grey[600])),
+                              const SizedBox(height: 8),
+                              Text('Upload 1 PDF (10MB) or up to 5 images (5MB each)', 
+                                style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
                           ),
                         ),
-                      )),
+                      ],
                     ],
                   ),
                 ),
@@ -345,56 +364,19 @@ class _AddReportDialogState extends State<AddReportDialog> {
     );
   }
 
-  void _addLabValue() {
-    showDialog(
-      context: context,
-      builder: (context) {
-        final parameterController = TextEditingController();
-        final valueController = TextEditingController();
-
-        return AlertDialog(
-          title: const Text('Add Lab Value'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: parameterController,
-                decoration: const InputDecoration(labelText: 'Parameter'),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: valueController,
-                decoration: const InputDecoration(labelText: 'Value'),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                if (parameterController.text.isNotEmpty && valueController.text.isNotEmpty) {
-                  setState(() {
-                    _labValues[parameterController.text] = valueController.text;
-                  });
-                  Navigator.of(context).pop();
-                }
-              },
-              child: const Text('Add'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
   void _pickFile() async {
-    // Check file count limit
-    if (_attachments.where((att) => att.fileType == 'pdf' || att.fileType == 'doc').length >= 2) {
+    // Check if PDF already exists
+    if (_hasPdf) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Maximum 2 files allowed (PDF or DOC)')),
+        const SnackBar(content: Text('Only one PDF/DOC file allowed')),
+      );
+      return;
+    }
+
+    // Check if images are already uploaded
+    if (_imageCount > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Cannot upload PDF when images are present')),
       );
       return;
     }
@@ -440,10 +422,18 @@ class _AddReportDialogState extends State<AddReportDialog> {
   }
 
   void _pickImage() async {
-    // Check image count limit
-    if (_attachments.where((att) => att.fileType == 'image').length >= 2) {
+    // Check if PDF already exists
+    if (_hasPdf) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Maximum 2 images allowed')),
+        const SnackBar(content: Text('Cannot upload images when PDF is present')),
+      );
+      return;
+    }
+
+    // Check image count limit
+    if (_imageCount >= 5) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Maximum 5 images allowed')),
       );
       return;
     }
@@ -465,10 +455,10 @@ class _AddReportDialogState extends State<AddReportDialog> {
         // Get file bytes
         final bytes = await RobustFilePicker.getFileBytes(image);
 
-        // Validate file size
-        if (!RobustFilePicker.isValidFileSize(bytes, 10)) {
+        // Validate file size (5MB for images)
+        if (!RobustFilePicker.isValidFileSize(bytes, 5)) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Image size must be less than 10MB')),
+            const SnackBar(content: Text('Image size must be less than 5MB')),
           );
           return;
         }
@@ -484,8 +474,71 @@ class _AddReportDialogState extends State<AddReportDialog> {
     }
   }
 
-  Future<void> _uploadFile(File file, String fileName) async {
+  void _captureImage() async {
+    if (_hasPdf) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Cannot upload images when PDF is present')),
+      );
+      return;
+    }
+    if (_imageCount >= 5) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Maximum 5 images allowed')),
+      );
+      return;
+    }
     try {
+      final picker = ImagePicker();
+      final XFile? photo = await picker.pickImage(source: ImageSource.camera, imageQuality: 85);
+      if (photo != null) {
+        final bytes = await photo.readAsBytes();
+        final fileName = photo.name;
+        if (!RobustFilePicker.isValidFileType(fileName, ['jpg', 'jpeg', 'png', 'gif'])) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Please capture JPG, PNG, or GIF')),
+          );
+          return;
+        }
+        if (!RobustFilePicker.isValidFileSize(bytes, 5)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Image size must be less than 5MB')),
+          );
+          return;
+        }
+        await _uploadFileFromBytes(bytes, fileName);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error capturing image: $e')),
+        );
+      }
+    }
+  }
+
+  String _contentTypeForExtension(String ext) {
+    switch (ext.toLowerCase()) {
+      case 'pdf':
+        return 'application/pdf';
+      case 'doc':
+        return 'application/msword';
+      case 'docx':
+        return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      case 'jpg':
+      case 'jpeg':
+        return 'image/jpeg';
+      case 'png':
+        return 'image/png';
+      case 'gif':
+        return 'image/gif';
+      default:
+        return 'application/octet-stream';
+    }
+  }
+
+  Future<void> _uploadFile(File file, String fileName, {bool retried = false}) async {
+    try {
+      setState(() { _isUploading = true; _uploadProgress = null; });
       // Check file size (10MB limit)
       final fileSize = await file.length();
       if (fileSize > 10 * 1024 * 1024) { // 10MB in bytes
@@ -505,8 +558,15 @@ class _AddReportDialogState extends State<AddReportDialog> {
       }
 
       final storageRef = FirebaseStorage.instance.ref().child('reports/${widget.patientId}/${DateTime.now().millisecondsSinceEpoch}_$fileName');
-      final uploadTask = storageRef.putFile(file);
-      final snapshot = await uploadTask;
+      final ext = fileName.toLowerCase().split('.').last;
+      final metadata = SettableMetadata(contentType: _contentTypeForExtension(ext));
+      final uploadTask = storageRef.putFile(file, metadata);
+      uploadTask.snapshotEvents.listen((event) {
+        if (mounted && event.totalBytes > 0) {
+          setState(() { _uploadProgress = event.bytesTransferred / event.totalBytes; });
+        }
+      });
+      final snapshot = await uploadTask.whenComplete(() {});
       final downloadUrl = await snapshot.ref.getDownloadURL();
 
       setState(() {
@@ -523,27 +583,46 @@ class _AddReportDialogState extends State<AddReportDialog> {
         const SnackBar(content: Text('File uploaded successfully')),
       );
     } catch (e) {
+      if (!retried) {
+        // Retry once with a fresh path to avoid stale resumable session
+        final retryName = 'retry_${DateTime.now().millisecondsSinceEpoch}_$fileName';
+        await _uploadFile(file, retryName, retried: true);
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error uploading file: $e')),
       );
+    } finally {
+      if (mounted) setState(() { _isUploading = false; _uploadProgress = null; });
     }
   }
 
-  Future<void> _uploadFileFromBytes(Uint8List bytes, String fileName) async {
+  Future<void> _uploadFileFromBytes(Uint8List bytes, String fileName, {bool retried = false}) async {
     try {
-      // Check file size (10MB limit)
+      if (bytes.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Selected file is empty')),
+        );
+        return;
+      }
+      setState(() { _isUploading = true; _uploadProgress = null; });
       final fileSize = bytes.length;
-      if (fileSize > 10 * 1024 * 1024) { // 10MB in bytes
+      final fileExtension = fileName.toLowerCase().split('.').last;
+      
+      // Different size limits based on file type
+      final bool isPdf = ['pdf', 'doc', 'docx'].contains(fileExtension);
+      final maxSizeMB = isPdf ? 10 : 5;
+      
+      if (fileSize > maxSizeMB * 1024 * 1024) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('File size must be less than 10MB')),
+            SnackBar(content: Text('File size must be less than ${maxSizeMB}MB')),
           );
         }
         return;
       }
 
       // Validate file type
-      final fileExtension = fileName.toLowerCase().split('.').last;
       if (!['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'gif'].contains(fileExtension)) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -553,51 +632,88 @@ class _AddReportDialogState extends State<AddReportDialog> {
         return;
       }
 
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Uploading file...'), duration: Duration(seconds: 2)),
+        );
+      }
+
       final storageRef = FirebaseStorage.instance.ref().child('reports/${widget.patientId}/${DateTime.now().millisecondsSinceEpoch}_$fileName');
-      final uploadTask = storageRef.putData(bytes);
-      final snapshot = await uploadTask;
+      final metadata = SettableMetadata(contentType: _contentTypeForExtension(fileExtension));
+      final uploadTask = storageRef.putData(bytes, metadata);
+      uploadTask.snapshotEvents.listen((event) {
+        if (mounted && event.totalBytes > 0) {
+          setState(() { _uploadProgress = event.bytesTransferred / event.totalBytes; });
+        }
+      });
+      final snapshot = await uploadTask.whenComplete(() {});
       final downloadUrl = await snapshot.ref.getDownloadURL();
 
       if (mounted) {
-        setState(() {
-          _attachments.add(ReportAttachment(
-            fileName: fileName,
-            fileUrl: downloadUrl,
-            fileType: ['pdf', 'doc', 'docx'].contains(fileExtension) ? fileExtension : 'image',
-            uploadedAt: DateTime.now(),
-            fileSize: fileSize,
-          ));
-        });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('File uploaded successfully')),
+        // Add to attachments immediately
+        final newAttachment = ReportAttachment(
+          fileName: fileName,
+          fileUrl: downloadUrl,
+          fileType: ['pdf', 'doc', 'docx'].contains(fileExtension) ? fileExtension : 'image',
+          uploadedAt: DateTime.now(),
+          fileSize: fileSize,
         );
+        
+        setState(() {
+          _attachments.add(newAttachment);
+        });
+        
+        // Show success message
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('File uploaded successfully')),
+          );
+        }
       }
     } catch (e) {
+      if (!retried) {
+        final retryName = 'retry_${DateTime.now().millisecondsSinceEpoch}_$fileName';
+        await _uploadFileFromBytes(bytes, retryName, retried: true);
+        return;
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error uploading file: $e')),
         );
       }
+    } finally {
+      if (mounted) setState(() { _isUploading = false; _uploadProgress = null; });
     }
   }
 
   Future<void> _saveReport() async {
     if (!_formKey.currentState!.validate()) return;
 
+    if (_attachments.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please upload at least one file (PDF or images)')),
+        );
+      }
+      return;
+    }
+
     setState(() => _isLoading = true);
 
     try {
+      // Generate a title from report type and date if title is not provided
+      final generatedTitle = '${_reportType} - ${_dateGenerated.day}/${_dateGenerated.month}/${_dateGenerated.year}';
+      
       final report = Report(
         patientId: widget.patientId,
         doctorId: _doctorId.text.trim(),
         reportType: _reportType,
-        title: _title.text.trim(),
-        content: _content.text.trim(),
+        title: generatedTitle,
+        content: 'File-based report',
         dateGenerated: _dateGenerated,
-        observations: _observations.text.trim().isEmpty ? null : _observations.text.trim(),
-        recommendations: _recommendations.text.trim().isEmpty ? null : _recommendations.text.trim(),
-        labValues: _labValues.isEmpty ? null : _labValues,
+        observations: null,
+        recommendations: null,
+        labValues: null,
         attachments: _attachments.isEmpty ? null : _attachments,
       );
 

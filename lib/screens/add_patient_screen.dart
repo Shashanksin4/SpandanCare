@@ -20,6 +20,7 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
   final TextEditingController _address = TextEditingController();
   final TextEditingController _occupation = TextEditingController();
   final TextEditingController _telephoneNo = TextEditingController();
+  final TextEditingController _weight = TextEditingController();
   final TextEditingController _diagnosis = TextEditingController();
   final TextEditingController _doctorId = TextEditingController();
   final TextEditingController _kioskIp = TextEditingController();
@@ -45,6 +46,7 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
     _address.dispose();
     _occupation.dispose();
     _telephoneNo.dispose();
+    _weight.dispose();
     _diagnosis.dispose();
     _doctorId.dispose();
     _kioskIp.dispose();
@@ -86,6 +88,7 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
         diagnosis: _diagnosis.text.trim(),
         doctorId: _doctorId.text.trim(),
         telephoneNo: _telephoneNo.text.trim(),
+        weight: double.tryParse(_weight.text.trim()) ?? 0.0,
         kioskIp: _kioskIp.text.trim().isEmpty ? null : _kioskIp.text.trim(),
         kioskAddress: _kioskAddress.text.trim().isEmpty ? null : _kioskAddress.text.trim(),
         presentComplaint: _presentComplaint.text.trim(),
@@ -139,7 +142,35 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
                       TextFormField(
                         controller: _name,
                         decoration: const InputDecoration(labelText: 'Name *'),
-                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                        textCapitalization: TextCapitalization.words,
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) return 'Required';
+                          final value = v.trim();
+                          // Allow letters, spaces, hyphens and dots; at least 2 chars and at least one letter
+                          final nameRegex = RegExp(r"^(?=.{2,}$)(?=.*[A-Za-z])[A-Za-z][A-Za-z .'\-]*$");
+                          if (!nameRegex.hasMatch(value)) {
+                            return 'Enter a valid name';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: _weight,
+                              decoration: const InputDecoration(labelText: 'Weight (kg) *'),
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              validator: (v) {
+                                if (v == null || v.trim().isEmpty) return 'Required';
+                                final w = double.tryParse(v.trim());
+                                if (w == null || w <= 0 || w > 500) return 'Enter valid weight';
+                                return null;
+                              },
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       Row(
@@ -149,7 +180,14 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
                               controller: _age,
                               decoration: const InputDecoration(labelText: 'Age *'),
                               keyboardType: TextInputType.number,
-                              validator: (v) => (v == null || int.tryParse(v) == null || int.parse(v) <= 0) ? 'Enter valid age' : null,
+                              validator: (v) {
+                                if (v == null) return 'Enter valid age';
+                                final value = v.trim();
+                                if (value.isEmpty) return 'Required';
+                                final age = int.tryParse(value);
+                                if (age == null || age <= 0 || age > 120) return 'Enter valid age (1-120)';
+                                return null;
+                              },
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -172,7 +210,11 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
                         controller: _address,
                         decoration: const InputDecoration(labelText: 'Address *'),
                         maxLines: 2,
-                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) return 'Required';
+                          if (v.trim().length < 5) return 'Enter full address';
+                          return null;
+                        },
                       ),
                       const SizedBox(height: 12),
                       Row(
@@ -181,7 +223,11 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
                             child: TextFormField(
                               controller: _occupation,
                               decoration: const InputDecoration(labelText: 'Occupation *'),
-                              validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                              validator: (v) {
+                                if (v == null || v.trim().isEmpty) return 'Required';
+                                if (v.trim().length < 2) return 'Enter valid occupation';
+                                return null;
+                              },
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -205,7 +251,15 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
                         controller: _telephoneNo,
                         decoration: const InputDecoration(labelText: 'Telephone No. *'),
                         keyboardType: TextInputType.phone,
-                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) return 'Required';
+                          // Validate phone number (digits only, 8-15 digits)
+                          final phoneRegex = RegExp(r'^[0-9]{8,15}$');
+                          if (!phoneRegex.hasMatch(v.trim())) {
+                            return 'Enter valid phone number (8-15 digits)';
+                          }
+                          return null;
+                        },
                       ),
                       const SizedBox(height: 12),
                       InkWell(
@@ -284,12 +338,27 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
                       TextFormField(
                         controller: _kioskIp,
                         decoration: const InputDecoration(labelText: 'Kiosk IP'),
+                        keyboardType: TextInputType.number,
+                        validator: (v) {
+                          final value = v?.trim() ?? '';
+                          if (value.isEmpty) return null; // optional
+                          final ipRegex = RegExp(r'^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$');
+                          if (!ipRegex.hasMatch(value)) return 'Enter valid IPv4 like 192.168.1.10';
+                          final parts = value.split('.').map(int.parse).toList();
+                          if (parts.any((p) => p < 0 || p > 255)) return 'Enter valid IPv4';
+                          return null;
+                        },
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _kioskAddress,
                         decoration: const InputDecoration(labelText: 'Kiosk Address'),
                         maxLines: 2,
+                        validator: (v) {
+                          if ((v ?? '').isEmpty) return null; // optional
+                          if (v!.trim().length < 3) return 'Enter valid kiosk address';
+                          return null;
+                        },
                       ),
                     ],
                   ),

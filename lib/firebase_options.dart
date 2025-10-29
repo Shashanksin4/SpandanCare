@@ -47,7 +47,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '729410475114',
     projectId: 'fir-d71dd',
     authDomain: 'fir-d71dd.firebaseapp.com',
-    storageBucket: 'fir-d71dd.firebasestorage.app',
+    storageBucket: 'fir-d71dd.appspot.com',
     measurementId: 'G-L3PNE0XWP8',
   );
 
@@ -56,7 +56,7 @@ class DefaultFirebaseOptions {
     appId: '1:729410475114:android:1bbbcd75ea19ae2c5c2613',
     messagingSenderId: '729410475114',
     projectId: 'fir-d71dd',
-    storageBucket: 'fir-d71dd.firebasestorage.app',
+    storageBucket: 'fir-d71dd.appspot.com',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
@@ -64,7 +64,7 @@ class DefaultFirebaseOptions {
     appId: '1:729410475114:ios:f011d942e2f3bf735c2613',
     messagingSenderId: '729410475114',
     projectId: 'fir-d71dd',
-    storageBucket: 'fir-d71dd.firebasestorage.app',
+    storageBucket: 'fir-d71dd.appspot.com',
     iosBundleId: 'com.example.demo',
   );
 
@@ -73,7 +73,7 @@ class DefaultFirebaseOptions {
     appId: '1:729410475114:ios:f011d942e2f3bf735c2613',
     messagingSenderId: '729410475114',
     projectId: 'fir-d71dd',
-    storageBucket: 'fir-d71dd.firebasestorage.app',
+    storageBucket: 'fir-d71dd.appspot.com',
     iosBundleId: 'com.example.demo',
   );
 
@@ -83,7 +83,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '729410475114',
     projectId: 'fir-d71dd',
     authDomain: 'fir-d71dd.firebaseapp.com',
-    storageBucket: 'fir-d71dd.firebasestorage.app',
+    storageBucket: 'fir-d71dd.appspot.com',
     measurementId: 'G-MTYJFE6V5J',
   );
 

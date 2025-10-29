@@ -86,6 +86,8 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
                     children: [
                       Text('${patient.age} years • ${patient.sex}'),
                       Text('${patient.diagnosis} • Admitted: ${_formatDate(patient.dateOfArrival)}'),
+                      if (patient.createdAt != null)
+                        Text('Added: ${_formatDateTime(patient.createdAt!)}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
                       if (patient.familyUsername != null)
                         Text('Family: ${patient.familyUsername}', style: const TextStyle(fontSize: 12, color: Colors.green)),
                     ],
@@ -117,5 +119,9 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
 
   String _formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year}';
+  }
+
+  String _formatDateTime(DateTime dateTime) {
+    return '${dateTime.day}/${dateTime.month}/${dateTime.year} at ${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
   }
 }

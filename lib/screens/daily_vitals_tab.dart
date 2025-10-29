@@ -137,8 +137,12 @@ class _DailyVitalsTabState extends State<DailyVitalsTab> {
         headingRowColor: MaterialStateProperty.all(Colors.grey[100]),
         columns: [
           const DataColumn(label: Text('Date', style: TextStyle(fontWeight: FontWeight.bold))),
+          const DataColumn(label: Text('Time', style: TextStyle(fontWeight: FontWeight.bold))),
           const DataColumn(label: Text('Pulse\n(bpm)', style: TextStyle(fontWeight: FontWeight.bold))),
           const DataColumn(label: Text('Blood Pressure\n(mmHg)', style: TextStyle(fontWeight: FontWeight.bold))),
+          const DataColumn(label: Text('Temp\n(°F)', style: TextStyle(fontWeight: FontWeight.bold))),
+          const DataColumn(label: Text('Respiration\n(bpm)', style: TextStyle(fontWeight: FontWeight.bold))),
+          const DataColumn(label: Text('Bowel', style: TextStyle(fontWeight: FontWeight.bold))),
           const DataColumn(label: Text('Total Feeding\n(ml)', style: TextStyle(fontWeight: FontWeight.bold))),
           const DataColumn(label: Text('Input\n(ml)', style: TextStyle(fontWeight: FontWeight.bold))),
           const DataColumn(label: Text('Urine Output\n(ml)', style: TextStyle(fontWeight: FontWeight.bold))),
@@ -149,10 +153,16 @@ class _DailyVitalsTabState extends State<DailyVitalsTab> {
         rows: vitals.map((vital) => DataRow(
           cells: [
             DataCell(Text('${vital.date.day}/${vital.date.month}/${vital.date.year}')),
+            DataCell(Text(_formatTime(vital.recordedTime))),
             DataCell(Text(vital.pulse.toString(),
                 style: TextStyle(color: vital.isValidPulse ? null : Colors.red))),
             DataCell(Text(vital.bloodPressure,
                 style: TextStyle(color: vital.isValidBP ? null : Colors.red))),
+            DataCell(Text(vital.temperatureDisplay,
+                style: TextStyle(color: vital.isValidTemperature ? null : Colors.red))),
+            DataCell(Text(vital.respirationDisplay,
+                style: TextStyle(color: vital.isValidRespiration ? null : Colors.red))),
+            DataCell(Text(vital.bowelMovementDisplay)),
             DataCell(Text(vital.totalFeeding.toStringAsFixed(1))),
             DataCell(Text(vital.input.toStringAsFixed(1))),
             DataCell(Text(vital.urineOutput.toStringAsFixed(1))),
@@ -218,6 +228,11 @@ class _DailyVitalsTabState extends State<DailyVitalsTab> {
       }
     }
   }
+
+  String _formatTime(DateTime? dateTime) {
+    if (dateTime == null) return '—';
+    return '${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
+  }
 }
 
 class AddVitalsDialog extends StatefulWidget {
@@ -236,11 +251,15 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
   final TextEditingController _pulseController = TextEditingController();
   final TextEditingController _systolicBPController = TextEditingController();
   final TextEditingController _diastolicBPController = TextEditingController();
+  final TextEditingController _temperatureController = TextEditingController();
+  final TextEditingController _respirationController = TextEditingController();
   final TextEditingController _totalFeedingController = TextEditingController();
   final TextEditingController _inputController = TextEditingController();
   final TextEditingController _urineOutputController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
   final TextEditingController _recordedByController = TextEditingController();
+  
+  String _bowelMovement = 'Normal';
 
   DateTime _selectedDate = DateTime.now();
   bool _isLoading = false;
@@ -264,6 +283,9 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
     _pulseController.text = vital.pulse.toString();
     _systolicBPController.text = vital.systolicBP.toString();
     _diastolicBPController.text = vital.diastolicBP.toString();
+    _temperatureController.text = vital.temperature.toString();
+    _respirationController.text = vital.respiration.toString();
+    _bowelMovement = vital.bowelMovement;
     _totalFeedingController.text = vital.totalFeeding.toString();
     _inputController.text = vital.input.toString();
     _urineOutputController.text = vital.urineOutput.toString();
@@ -274,10 +296,14 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final isMobile = screenWidth < 600;
+    
     return Dialog(
       child: Container(
-        width: MediaQuery.of(context).size.width * 0.95,
-        height: MediaQuery.of(context).size.height * 0.9,
+        width: isMobile ? screenWidth * 0.95 : screenWidth * 0.8,
+        height: isMobile ? screenHeight * 0.95 : screenHeight * 0.85,
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
@@ -379,6 +405,67 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
                                 if (bp < 40 || bp > 150) return 'Diastolic BP should be 40-150 mmHg';
                                 return null;
                               },
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // Temperature, Respiration, Bowel Movement
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: _temperatureController,
+                              decoration: const InputDecoration(
+                                labelText: 'Temperature',
+                                hintText: 'e.g., 98.6',
+                                suffixText: '°F',
+                              ),
+                              keyboardType: TextInputType.numberWithOptions(decimal: true),
+                              validator: (value) {
+                                if (value?.isEmpty == true) return 'Required';
+                                final temp = double.tryParse(value!);
+                                if (temp == null) return 'Enter valid number';
+                                if (temp < 95 || temp > 105) return 'Temperature should be 95-105°F';
+                                return null;
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: TextFormField(
+                              controller: _respirationController,
+                              decoration: const InputDecoration(
+                                labelText: 'Respiration',
+                                hintText: 'e.g., 18',
+                                suffixText: 'bpm',
+                              ),
+                              keyboardType: TextInputType.number,
+                              validator: (value) {
+                                if (value?.isEmpty == true) return 'Required';
+                                final resp = int.tryParse(value!);
+                                if (resp == null) return 'Enter valid number';
+                                if (resp < 12 || resp > 30) return 'Respiration should be 12-30 bpm';
+                                return null;
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              value: _bowelMovement,
+                              decoration: const InputDecoration(
+                                labelText: 'Bowel Movement',
+                              ),
+                              items: const [
+                                DropdownMenuItem(value: 'Normal', child: Text('Normal')),
+                                DropdownMenuItem(value: 'Loose', child: Text('Loose')),
+                                DropdownMenuItem(value: 'Constipated', child: Text('Constipated')),
+                                DropdownMenuItem(value: 'None', child: Text('None')),
+                              ],
+                              onChanged: (value) => setState(() => _bowelMovement = value ?? 'Normal'),
                             ),
                           ),
                         ],
@@ -515,11 +602,15 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
         pulse: int.parse(_pulseController.text),
         systolicBP: int.parse(_systolicBPController.text),
         diastolicBP: int.parse(_diastolicBPController.text),
+        temperature: double.parse(_temperatureController.text),
+        bowelMovement: _bowelMovement,
+        respiration: int.parse(_respirationController.text),
         totalFeeding: double.parse(_totalFeedingController.text),
         input: double.parse(_inputController.text),
         urineOutput: double.parse(_urineOutputController.text),
         notes: _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
         recordedBy: _recordedByController.text.trim(),
+        recordedTime: widget.existingVital?.recordedTime ?? DateTime.now(),
       );
 
       if (widget.existingVital != null && !widget.isStaff) {
@@ -555,6 +646,8 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
     _pulseController.dispose();
     _systolicBPController.dispose();
     _diastolicBPController.dispose();
+    _temperatureController.dispose();
+    _respirationController.dispose();
     _totalFeedingController.dispose();
     _inputController.dispose();
     _urineOutputController.dispose();

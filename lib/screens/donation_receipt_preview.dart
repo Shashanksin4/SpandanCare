@@ -59,6 +59,8 @@ Future<Uint8List> _buildPdf(PdfPageFormat format, Donation d) async {
               _pdfRow('Payment Mode', d.paymentMode),
               if (d.chequeNumber != null && d.chequeNumber!.isNotEmpty)
                 _pdfRow('Cheque No.', d.chequeNumber!),
+              if (d.bankName != null && d.bankName!.isNotEmpty)
+                _pdfRow('Bank Name', d.bankName!),
               if (d.pan != null && d.pan!.isNotEmpty) _pdfRow('PAN', d.pan!),
               pw.SizedBox(height: 24),
               pw.Row(

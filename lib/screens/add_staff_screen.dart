@@ -221,9 +221,15 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
                           prefixIcon: Icon(Icons.person),
                           border: OutlineInputBorder(),
                         ),
+                        textCapitalization: TextCapitalization.words,
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
                             return 'Please enter staff name';
+                          }
+                          final v = value.trim();
+                          final nameRegex = RegExp(r"^(?=.{2,}$)(?=.*[A-Za-z])[A-Za-z][A-Za-z .'\-]*$");
+                          if (!nameRegex.hasMatch(v)) {
+                            return 'Enter a valid name';
                           }
                           return null;
                         },
@@ -299,17 +305,35 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
                           border: OutlineInputBorder(),
                         ),
                         keyboardType: TextInputType.emailAddress,
+                        validator: (value) {
+                          if (value != null && value.trim().isNotEmpty) {
+                            final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+                            if (!emailRegex.hasMatch(value.trim())) {
+                              return 'Enter a valid email address';
+                            }
+                          }
+                          return null;
+                        },
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _phoneController,
                         decoration: const InputDecoration(
                           labelText: 'Phone Number',
-                          hintText: '+1 234 567 8900',
+                          hintText: '1234567890',
                           prefixIcon: Icon(Icons.phone),
                           border: OutlineInputBorder(),
                         ),
                         keyboardType: TextInputType.phone,
+                        validator: (value) {
+                          if (value != null && value.trim().isNotEmpty) {
+                            final phoneRegex = RegExp(r'^[0-9]{8,15}$');
+                            if (!phoneRegex.hasMatch(value.trim())) {
+                              return 'Enter valid phone number (8-15 digits)';
+                            }
+                          }
+                          return null;
+                        },
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
@@ -332,6 +356,15 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
                           border: OutlineInputBorder(),
                         ),
                         keyboardType: TextInputType.phone,
+                        validator: (value) {
+                          if (value != null && value.trim().isNotEmpty) {
+                            final phoneRegex = RegExp(r'^[0-9]{8,15}$');
+                            if (!phoneRegex.hasMatch(value.trim())) {
+                              return 'Enter valid phone number (8-15 digits)';
+                            }
+                          }
+                          return null;
+                        },
                       ),
                     ],
                   ),

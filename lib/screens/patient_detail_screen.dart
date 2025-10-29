@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/prescription.dart';
 import '../models/report.dart';
+import '../models/patient.dart';
+import '../models/patient_condition.dart';
 import 'prescription_dialogs.dart';
 import 'report_dialogs.dart';
 import 'daily_vitals_tab.dart';
+import 'patient_condition_tab.dart';
 
 class PatientDetailArgs {
   const PatientDetailArgs({
@@ -40,30 +43,32 @@ class PatientDetailScreen extends StatelessWidget {
     }
     
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
           title: Text('Patient ${args.patientId}'),
           bottom: const TabBar(
             isScrollable: true,
             tabs: [
+              Tab(text: 'Details', icon: Icon(Icons.person)),
               Tab(text: 'Daily Vitals', icon: Icon(Icons.monitor_heart)),
-              Tab(text: 'Medicine Log', icon: Icon(Icons.medication)),
-              Tab(text: 'Prescriptions', icon: Icon(Icons.description)),
+              Tab(text: 'Patient Condition', icon: Icon(Icons.healing)),
               Tab(text: 'Reports', icon: Icon(Icons.insert_drive_file)),
+              Tab(text: 'Prescriptions', icon: Icon(Icons.description)),
             ],
           ),
         ),
         body: TabBarView(
           children: [
+            PatientDetailsTab(patientId: args.patientId),
             DailyVitalsTab(
               patientId: args.patientId,
               isStaff: args.isStaff,
               currentUsername: args.currentUsername,
             ),
-            const _PlaceholderTab(label: 'Medicine Log'),
-            PrescriptionsTab(patientId: args.patientId),
+            PatientConditionTab(patientId: args.patientId),
             ReportsTab(patientId: args.patientId),
+            PrescriptionsTab(patientId: args.patientId),
           ],
         ),
       ),
@@ -71,6 +76,285 @@ class PatientDetailScreen extends StatelessWidget {
   }
 }
 
+class PatientDetailsTab extends StatelessWidget {
+  const PatientDetailsTab({super.key, required this.patientId});
+  final String patientId;
+
+  @override
+  Widget build(BuildContext context) {
+    final CollectionReference<Map<String, Object?>> patients =
+        FirebaseFirestore.instance.collection('patients');
+
+    return StreamBuilder<DocumentSnapshot<Map<String, Object?>>>(
+      stream: patients.doc(patientId).snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.error_outline, size: 64, color: Colors.red),
+                SizedBox(height: 16),
+                Text('Error loading patient details: ${snapshot.error}'),
+              ],
+            ),
+          );
+        }
+        if (!snapshot.hasData || snapshot.data == null) {
+          return const Center(child: Text('Patient not found'));
+        }
+
+        final patient = Patient.fromMap(patientId, snapshot.data!.data()!);
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              _buildSection('Personal Information', [
+                _buildInfoRow('Name', patient.name),
+                _buildInfoRow('Age', '${patient.age} years'),
+                _buildInfoRow('Sex', patient.sex),
+                _buildInfoRow('Marital Status', patient.maritalStatus),
+                _buildInfoRow('Occupation', patient.occupation),
+                _buildInfoRow('Address', patient.address),
+                _buildInfoRow('Telephone No.', patient.telephoneNo),
+                _buildInfoRow('Weight', '${patient.weight.toStringAsFixed(1)} kg'),
+                _buildInfoRow('Date of Arrival', _formatDate(patient.dateOfArrival)),
+                if (patient.dateOfDeparture != null)
+                  _buildInfoRow('Date of Departure', _formatDate(patient.dateOfDeparture!)),
+              ]),
+              const SizedBox(height: 24),
+              _buildSection('Medical Information', [
+                _buildInfoRow('Diagnosis', patient.diagnosis),
+                _buildInfoRow('Doctor ID', patient.doctorId),
+                _buildInfoRow('Present Complaint', patient.presentComplaint),
+                _buildInfoRow('Past History', patient.pastHistory),
+                _buildInfoRow('Parental History', patient.parental),
+              ]),
+              if (patient.kioskIp != null || patient.kioskAddress != null) ...[
+                const SizedBox(height: 24),
+                _buildSection('Kiosk Information', [
+                  if (patient.kioskIp != null)
+                    _buildInfoRow('Kiosk IP', patient.kioskIp!),
+                  if (patient.kioskAddress != null)
+                    _buildInfoRow('Kiosk Address', patient.kioskAddress!),
+                ]),
+              ],
+              if (patient.createdAt != null) ...[
+                const SizedBox(height: 24),
+                _buildSection('System Information', [
+                  _buildInfoRow('Registered On', _formatDateTime(patient.createdAt!)),
+                ]),
+              ],
+              const SizedBox(height: 24),
+              _DischargeSection(patient: patient),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSection(String title, List<Widget> children) {
+    return Card(
+      elevation: 2,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInfoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 140,
+            child: Text(
+              '$label:',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: Colors.grey[700],
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontSize: 15),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatDate(DateTime date) {
+    return '${date.day}/${date.month}/${date.year}';
+  }
+
+  String _formatDateTime(DateTime dateTime) {
+    return '${dateTime.day}/${dateTime.month}/${dateTime.year} at ${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
+  }
+}
+
+class _DischargeSection extends StatelessWidget {
+  const _DischargeSection({required this.patient});
+  final Patient patient;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDischarged = (patient.isDischarged ?? false) || patient.dateOfDeparture != null;
+    return Card(
+      elevation: 2,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Discharge', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            if (!isDischarged)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Patient is currently admitted.'),
+                  ElevatedButton.icon(
+                    onPressed: () => _showDischargeDialog(context, patient.patientId!),
+                    icon: const Icon(Icons.logout),
+                    label: const Text('Discharge Patient'),
+                  ),
+                ],
+              )
+            else ...[
+              _info('Status', 'Discharged'),
+              if (patient.dischargedAt != null)
+                _info('Discharged At', _formatDateTime(patient.dischargedAt!)),
+              if (patient.dischargeReason != null)
+                _info('Reason', patient.dischargeReason!),
+              if (patient.dischargeNotes != null)
+                _info('Notes', patient.dischargeNotes!),
+              if (patient.dischargedBy != null)
+                _info('Updated By', patient.dischargedBy!),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _info(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          SizedBox(width: 140, child: Text('$label:', style: const TextStyle(fontWeight: FontWeight.w600))),
+          Expanded(child: Text(value)),
+        ],
+      ),
+    );
+  }
+
+  String _formatDateTime(DateTime dateTime) {
+    final h = dateTime.hour.toString().padLeft(2, '0');
+    final m = dateTime.minute.toString().padLeft(2, '0');
+    return '${dateTime.day}/${dateTime.month}/${dateTime.year} at $h:$m';
+  }
+
+  void _showDischargeDialog(BuildContext context, String patientId) {
+    final reasonController = TextEditingController();
+    final notesController = TextEditingController();
+    DateTime dischargeDate = DateTime.now();
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setState) => AlertDialog(
+            title: const Text('Discharge Patient'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ListTile(
+                    title: Text('Discharge Date: ${dischargeDate.day}/${dischargeDate.month}/${dischargeDate.year}'),
+                    trailing: const Icon(Icons.calendar_today),
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: dischargeDate,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime.now(),
+                      );
+                      if (picked != null) setState(() => dischargeDate = picked);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: reasonController,
+                    decoration: const InputDecoration(labelText: 'Reason'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: notesController,
+                    maxLines: 3,
+                    decoration: const InputDecoration(labelText: 'Notes (optional)'),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+              TextButton(
+                onPressed: () async {
+                  try {
+                    await FirebaseFirestore.instance.collection('patients').doc(patientId).update({
+                      'isDischarged': true,
+                      'dateOfDeparture': dischargeDate.toIso8601String(),
+                      'dischargedAt': DateTime.now().toIso8601String(),
+                      'dischargedBy': 'admin',
+                      'dischargeReason': reasonController.text.trim().isEmpty ? null : reasonController.text.trim(),
+                      'dischargeNotes': notesController.text.trim().isEmpty ? null : notesController.text.trim(),
+                    });
+                    if (context.mounted) {
+                      Navigator.of(context).pop();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Patient discharged')),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Error: $e')),
+                      );
+                    }
+                  }
+                },
+                child: const Text('Submit'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
 class _PlaceholderTab extends StatelessWidget {
   const _PlaceholderTab({required this.label});
   final String label;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'patient_detail_screen.dart';
 import 'login_screen.dart';
 import 'change_password_screen.dart';
+import 'patient_donations_screen.dart';
 
 class UserDashboard extends StatelessWidget {
   const UserDashboard({super.key});
@@ -20,12 +21,12 @@ class UserDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     final String? username = ModalRoute.of(context)?.settings.arguments as String?;
     final List<_TileSpec> tiles = [
+      _TileSpec('Donations', Icons.volunteer_activism),
       _TileSpec('View Receipts', Icons.receipt_long),
       _TileSpec('Medicines', Icons.medication),
       _TileSpec('Daily Logs', Icons.event_note),
       _TileSpec('Post', Icons.post_add),
       _TileSpec('Reports', Icons.insert_drive_file),
-      _TileSpec('Feedback / Comm', Icons.feedback),
     ];
 
     return Scaffold(
@@ -67,7 +68,11 @@ class UserDashboard extends StatelessWidget {
           for (final tile in tiles)
             Card(
               child: InkWell(
-                onTap: () {},
+                onTap: () {
+                  if (tile.title == 'Donations') {
+                    Navigator.pushNamed(context, PatientDonationsScreen.routeName);
+                  }
+                },
                 child: Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,

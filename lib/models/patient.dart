@@ -10,11 +10,17 @@ class Patient {
     required this.diagnosis,
     required this.doctorId,
     required this.telephoneNo,
+    required this.weight,
     required this.presentComplaint,
     required this.pastHistory,
     required this.parental,
     this.patientId,
     this.dateOfDeparture,
+    this.isDischarged,
+    this.dischargedAt,
+    this.dischargedBy,
+    this.dischargeReason,
+    this.dischargeNotes,
     this.kioskIp,
     this.kioskAddress,
     this.familyUsername,
@@ -31,9 +37,15 @@ class Patient {
   final String occupation;
   final DateTime dateOfArrival;
   final DateTime? dateOfDeparture;
+  final bool? isDischarged;
+  final DateTime? dischargedAt;
+  final String? dischargedBy;
+  final String? dischargeReason;
+  final String? dischargeNotes;
   final String diagnosis;
   final String doctorId;
   final String telephoneNo;
+  final double weight;
   final String? kioskIp;
   final String? kioskAddress;
   final String presentComplaint;
@@ -53,9 +65,15 @@ class Patient {
       'occupation': occupation,
       'dateOfArrival': dateOfArrival.toIso8601String(),
       'dateOfDeparture': dateOfDeparture?.toIso8601String(),
+      'isDischarged': isDischarged,
+      'dischargedAt': dischargedAt?.toIso8601String(),
+      'dischargedBy': dischargedBy,
+      'dischargeReason': dischargeReason,
+      'dischargeNotes': dischargeNotes,
       'diagnosis': diagnosis,
       'doctorId': doctorId,
       'telephoneNo': telephoneNo,
+      'weight': weight,
       'kioskIp': kioskIp,
       'kioskAddress': kioskAddress,
       'presentComplaint': presentComplaint,
@@ -78,9 +96,15 @@ class Patient {
       occupation: (data['occupation'] as String?) ?? '',
       dateOfArrival: DateTime.tryParse((data['dateOfArrival'] as String?) ?? '') ?? DateTime.now(),
       dateOfDeparture: DateTime.tryParse((data['dateOfDeparture'] as String?) ?? ''),
+      isDischarged: data['isDischarged'] as bool?,
+      dischargedAt: DateTime.tryParse((data['dischargedAt'] as String?) ?? ''),
+      dischargedBy: data['dischargedBy'] as String?,
+      dischargeReason: data['dischargeReason'] as String?,
+      dischargeNotes: data['dischargeNotes'] as String?,
       diagnosis: (data['diagnosis'] as String?) ?? '',
       doctorId: (data['doctorId'] as String?) ?? '',
       telephoneNo: (data['telephoneNo'] as String?) ?? '',
+      weight: (data['weight'] as num?)?.toDouble() ?? 0.0,
       kioskIp: data['kioskIp'] as String?,
       kioskAddress: data['kioskAddress'] as String?,
       presentComplaint: (data['presentComplaint'] as String?) ?? '',

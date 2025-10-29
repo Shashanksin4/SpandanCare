@@ -18,7 +18,7 @@ class StaffListScreen extends StatelessWidget {
         title: const Text('Staff Members'),
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, Object?>>>(
-        stream: _users.where('role', whereIn: ['Staff', 'Admin']).snapshots(),
+        stream: _users.where('role', isEqualTo: 'Staff').snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -94,6 +94,11 @@ class StaffListScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
+                      IconButton(
+                        icon: const Icon(Icons.delete, color: Colors.red),
+                        tooltip: 'Delete',
+                        onPressed: () => _confirmDelete(context, docs[index].id, user.username),
+                      ),
                       const Icon(Icons.chevron_right),
                     ],
                   ),
@@ -119,5 +124,42 @@ class StaffListScreen extends StatelessWidget {
 
   String _formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year}';
+  }
+
+  void _confirmDelete(BuildContext context, String staffId, String username) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Staff'),
+        content: Text('Are you sure you want to delete $username? This action cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.of(context).pop();
+              try {
+                await _users.doc(staffId).delete();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Deleted $username')),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Error deleting staff: $e')),
+                  );
+                }
+              }
+            },
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
   }
 }

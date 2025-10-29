@@ -23,6 +23,7 @@ class _DonationsScreenState extends State<DonationsScreen>
   final TextEditingController _amount = TextEditingController();
   String _paymentMode = 'Cash';
   final TextEditingController _cheque = TextEditingController();
+  final TextEditingController _bankName = TextEditingController();
   final TextEditingController _pan = TextEditingController();
   String? _purpose;
 
@@ -37,8 +38,26 @@ class _DonationsScreenState extends State<DonationsScreen>
     _mobile.dispose();
     _amount.dispose();
     _cheque.dispose();
+    _bankName.dispose();
     _pan.dispose();
     super.dispose();
+  }
+
+  Future<void> _toggleDonationStatus(String donationId, bool isOpen) async {
+    try {
+      await _donations.doc(donationId).update({'isOpen': isOpen});
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Donation ${isOpen ? 'opened' : 'closed'} successfully')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error updating donation status: $e')),
+        );
+      }
+    }
   }
 
   Future<void> _submit() async {
@@ -51,8 +70,10 @@ class _DonationsScreenState extends State<DonationsScreen>
       amount: num.tryParse(_amount.text.trim()) ?? 0,
       paymentMode: _paymentMode,
       chequeNumber: _paymentMode == 'Cheque' ? _cheque.text.trim() : null,
+      bankName: _paymentMode != 'Cash' ? (_bankName.text.trim().isEmpty ? null : _bankName.text.trim()) : null,
       pan: _pan.text.trim().isEmpty ? null : _pan.text.trim(),
       purpose: _purpose,
+      isOpen: true, // Admin donations are open by default
     );
     await _donations.add(donation.toMap());
     if (!mounted) return;
@@ -70,6 +91,7 @@ class _DonationsScreenState extends State<DonationsScreen>
     _mobile.clear();
     _amount.clear();
     _cheque.clear();
+    _bankName.clear();
     _pan.clear();
   }
 
@@ -146,10 +168,49 @@ class _DonationsScreenState extends State<DonationsScreen>
             itemBuilder: (context, index) {
               final d = Donation.fromMap(docs[index].id, docs[index].data());
               return ListTile(
-                leading: const Icon(Icons.receipt_long),
+                leading: Icon(Icons.receipt_long, color: d.isOpen ? Colors.green : Colors.grey),
                 title: Text('${d.donorName.isEmpty ? 'Anonymous' : d.donorName} • ₹${d.amount}'),
-                subtitle: Text('${d.paymentMode} • ${_fmtDate(d.date)}${d.purpose != null ? ' • ${d.purpose}' : ''}'),
-                trailing: d.chequeNumber != null ? Text('Chq: ${d.chequeNumber}') : null,
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${d.paymentMode} • ${_fmtDate(d.date)}${d.purpose != null ? ' • ${d.purpose}' : ''}'),
+                    Row(
+                      children: [
+                        Container(
+                          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: d.isOpen ? Colors.green : Colors.grey,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            d.isOpen ? 'OPEN' : 'CLOSED',
+                            style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: Icon(d.isOpen ? Icons.lock : Icons.lock_open, color: d.isOpen ? Colors.red : Colors.green),
+                      onPressed: () => _toggleDonationStatus(docs[index].id, !d.isOpen),
+                      tooltip: d.isOpen ? 'Close donation' : 'Open donation',
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.visibility),
+                      onPressed: () {
+                        Navigator.pushNamed(
+                          context,
+                          DonationDetailScreen.routeName,
+                          arguments: DonationDetailArgs(donation: d),
+                        );
+                      },
+                    ),
+                  ],
+                ),
                 onTap: () {
                   Navigator.pushNamed(
                     context,
@@ -199,6 +260,16 @@ class _DonationsScreenState extends State<DonationsScreen>
                   controller: _mobile,
                   decoration: const InputDecoration(labelText: 'Mobile Number'),
                   keyboardType: TextInputType.phone,
+                  validator: (v) {
+                    if (v != null && v.trim().isNotEmpty) {
+                      // Validate phone number (digits only, 8-15 digits)
+                      final phoneRegex = RegExp(r'^[0-9]{8,15}$');
+                      if (!phoneRegex.hasMatch(v.trim())) {
+                        return 'Enter valid phone number (8-15 digits)';
+                      }
+                    }
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -264,6 +335,12 @@ class _DonationsScreenState extends State<DonationsScreen>
                     decoration: const InputDecoration(labelText: 'Cheque No.'),
                   ),
                 if (_paymentMode == 'Cheque') const SizedBox(height: 12),
+                if (_paymentMode != 'Cash')
+                  TextFormField(
+                    controller: _bankName,
+                    decoration: const InputDecoration(labelText: 'Bank Name'),
+                  ),
+                if (_paymentMode != 'Cash') const SizedBox(height: 12),
                 TextFormField(
                   controller: _pan,
                   decoration: const InputDecoration(labelText: 'PAN'),

@@ -42,6 +42,7 @@ class DonationDetailScreen extends StatelessWidget {
           _row('Amount', '₹${d.amount}'),
           _row('Payment Mode', d.paymentMode),
           if (d.chequeNumber != null && d.chequeNumber!.isNotEmpty) _row('Cheque No.', d.chequeNumber!),
+          if (d.bankName != null && d.bankName!.isNotEmpty) _row('Bank Name', d.bankName!),
           if (d.pan != null && d.pan!.isNotEmpty) _row('PAN', d.pan!),
           if (d.id != null) _row('Ref Id', d.id!),
         ],

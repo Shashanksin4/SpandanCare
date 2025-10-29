@@ -16,10 +16,14 @@ class PrescriptionDetailsDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final isMobile = screenWidth < 600;
+    
     return Dialog(
       child: Container(
-        width: MediaQuery.of(context).size.width * 0.9,
-        height: MediaQuery.of(context).size.height * 0.8,
+        width: isMobile ? screenWidth * 0.95 : screenWidth * 0.7,
+        height: isMobile ? screenHeight * 0.9 : screenHeight * 0.8,
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -53,21 +57,30 @@ class PrescriptionDetailsDialog extends StatelessWidget {
                     ],
                     const SizedBox(height: 16),
                     const Text('Medications:', style: TextStyle(fontWeight: FontWeight.bold)),
-                    ...prescription.medications.map((med) => Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Name: ${med.name}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                            Text('Dosage: ${med.dosage}'),
-                            Text('Frequency: ${med.frequency}'),
-                            Text('Duration: ${med.duration}'),
-                            if (med.notes != null) Text('Notes: ${med.notes}'),
+                    const SizedBox(height: 8),
+                    Card(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: DataTable(
+                          columnSpacing: 20,
+                          headingRowColor: MaterialStateProperty.all(Colors.grey[100]),
+                          columns: const [
+                            DataColumn(label: Text('Medicine', style: TextStyle(fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text('Dosage', style: TextStyle(fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text('Frequency', style: TextStyle(fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text('Duration', style: TextStyle(fontWeight: FontWeight.bold))),
                           ],
+                          rows: prescription.medications.map((med) => DataRow(
+                            cells: [
+                              DataCell(Text(med.name)),
+                              DataCell(Text(med.dosage)),
+                              DataCell(Text(med.frequency)),
+                              DataCell(Text(med.duration)),
+                            ],
+                          )).toList(),
                         ),
                       ),
-                    )),
+                    ),
                     if (prescription.attachments?.isNotEmpty == true) ...[
                       const SizedBox(height: 16),
                       const Text('Attachments:', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -138,16 +151,22 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
   final List<Map<String, String>> _medications = [];
   final List<PrescriptionAttachment> _attachments = [];
   bool _isLoading = false;
+  bool _isUploading = false;
+  double? _uploadProgress;
 
   CollectionReference<Map<String, Object?>> get _prescriptions =>
       FirebaseFirestore.instance.collection('prescriptions');
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final isMobile = screenWidth < 600;
+    
     return Dialog(
       child: Container(
-        width: MediaQuery.of(context).size.width * 0.9,
-        height: MediaQuery.of(context).size.height * 0.8,
+        width: isMobile ? screenWidth * 0.95 : screenWidth * 0.7,
+        height: isMobile ? screenHeight * 0.9 : screenHeight * 0.8,
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
@@ -260,13 +279,45 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
                                 initialValue: entry.value['dosage'] ?? '',
                                 onChanged: (value) => entry.value['dosage'] = value,
                               ),
-                              TextFormField(
+                              DropdownButtonFormField<String>(
+                                value: entry.value['frequency'] ?? 'Once daily',
                                 decoration: const InputDecoration(labelText: 'Frequency'),
-                                initialValue: entry.value['frequency'] ?? '',
-                                onChanged: (value) => entry.value['frequency'] = value,
+                                items: const [
+                                  DropdownMenuItem(value: 'Once daily', child: Text('Once daily')),
+                                  DropdownMenuItem(value: 'Four times daily', child: Text('Four times daily')),
+                                  DropdownMenuItem(value: 'Every 8 hours', child: Text('Every 8 hours')),
+                                  DropdownMenuItem(value: 'Every 12 hours', child: Text('Every 12 hours')),
+                                  DropdownMenuItem(value: 'As needed', child: Text('As needed')),
+                                  DropdownMenuItem(value: 'Before meals', child: Text('Before meals')),
+                                  DropdownMenuItem(value: 'After meals', child: Text('After meals')),
+                                  DropdownMenuItem(value: 'With food', child: Text('With food')),
+                                  DropdownMenuItem(value: 'On empty stomach', child: Text('On empty stomach')),
+                                  DropdownMenuItem(value: 'At bedtime', child: Text('At bedtime')),
+                                ],
+                                onChanged: (value) {
+                                  setState(() {
+                                    entry.value['frequency'] = value ?? 'Once daily';
+                                  });
+                                },
+                              ),
+                              const SizedBox(height: 8),
+                              DropdownButtonFormField<String>(
+                                value: entry.value['meal'] ?? 'None',
+                                decoration: const InputDecoration(labelText: 'Meal (optional)'),
+                                items: const [
+                                  DropdownMenuItem(value: 'None', child: Text('None')),
+                                  DropdownMenuItem(value: 'Breakfast', child: Text('Breakfast')),
+                                  DropdownMenuItem(value: 'Lunch', child: Text('Lunch')),
+                                  DropdownMenuItem(value: 'Dinner', child: Text('Dinner')),
+                                ],
+                                onChanged: (value) {
+                                  setState(() {
+                                    entry.value['meal'] = value ?? 'None';
+                                  });
+                                },
                               ),
                               TextFormField(
-                                decoration: const InputDecoration(labelText: 'Duration'),
+                                decoration: const InputDecoration(labelText: 'Duration (e.g., 7 days)'),
                                 initialValue: entry.value['duration'] ?? '',
                                 onChanged: (value) => entry.value['duration'] = value,
                               ),
@@ -297,31 +348,53 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
                               IconButton(
                                 onPressed: _attachments.where((att) => att.fileType == 'pdf' || att.fileType == 'doc').length >= 2 ? null : _pickFile,
                                 icon: const Icon(Icons.attach_file),
-                                tooltip: 'Pick File (PDF/DOC, max 2, 10MB)',
+                                tooltip: 'Pick File (PDF/DOC, max 2, 10MB each)',
                               ),
                               IconButton(
                                 onPressed: _attachments.where((att) => att.fileType == 'image').length >= 2 ? null : _pickImage,
                                 icon: const Icon(Icons.image),
-                                tooltip: 'Pick Image (max 2, 10MB)',
+                                tooltip: 'Pick Image (max 2, 5MB each)',
+                              ),
+                              IconButton(
+                                onPressed: _attachments.where((att) => att.fileType == 'image').length >= 2 ? null : _captureImage,
+                                icon: const Icon(Icons.camera_alt),
+                                tooltip: 'Capture Image (Camera)',
                               ),
                             ],
                           ),
                         ],
                       ),
-                      ..._attachments.map((attachment) {
-                        print('DEBUG: Displaying attachment: ${attachment.fileName} (${attachment.fileType})');
-                        return Card(
-                          child: ListTile(
-                            leading: Icon(_getFileIcon(attachment.fileType)),
-                            title: Text(attachment.fileName),
-                            subtitle: Text('${attachment.fileType.toUpperCase()} • ${_formatFileSize(attachment.fileSize)}'),
-                            trailing: IconButton(
-                              onPressed: () => setState(() => _attachments.remove(attachment)),
-                              icon: const Icon(Icons.delete),
+                      if (_attachments.isNotEmpty)
+                        ..._attachments.asMap().entries.map((entry) {
+                          final attachment = entry.value;
+                          return Card(
+                            key: ValueKey('${attachment.fileName}_${entry.key}'),
+                            child: ListTile(
+                              leading: Icon(_getFileIcon(attachment.fileType)),
+                              title: Text(attachment.fileName),
+                              subtitle: Text('${attachment.fileType.toUpperCase()} • ${_formatFileSize(attachment.fileSize)}'),
+                              trailing: IconButton(
+                                onPressed: () {
+                                  setState(() {
+                                    _attachments.removeAt(entry.key);
+                                  });
+                                },
+                                icon: const Icon(Icons.delete),
+                              ),
                             ),
-                          ),
-                        );
-                      }),
+                          );
+                        }),
+                      if (_isUploading) ...[
+                        const SizedBox(height: 12),
+                        LinearProgressIndicator(value: _uploadProgress),
+                        const SizedBox(height: 4),
+                        Text(
+                          _uploadProgress == null
+                              ? 'Uploading...'
+                              : 'Uploading ${(100 * (_uploadProgress ?? 0)).toStringAsFixed(0)}%',
+                          style: TextStyle(color: Colors.grey[700], fontSize: 12),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -353,7 +426,8 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
       _medications.add({
         'name': '',
         'dosage': '',
-        'frequency': '',
+        'frequency': 'Once daily',
+        'meal': 'None',
         'duration': '',
       });
     });
@@ -389,7 +463,7 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
         // Get file bytes
         final bytes = await RobustFilePicker.getFileBytes(file);
 
-        // Validate file size
+        // Validate file size (10MB for PDFs)
         if (!RobustFilePicker.isValidFileSize(bytes, 10)) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('File size must be less than 10MB')),
@@ -434,10 +508,10 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
         // Get file bytes
         final bytes = await RobustFilePicker.getFileBytes(image);
 
-        // Validate file size
-        if (!RobustFilePicker.isValidFileSize(bytes, 10)) {
+        // Validate file size (5MB for images)
+        if (!RobustFilePicker.isValidFileSize(bytes, 5)) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Image size must be less than 10MB')),
+            const SnackBar(content: Text('Image size must be less than 5MB')),
           );
           return;
         }
@@ -453,8 +527,65 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
     }
   }
 
-  Future<void> _uploadFile(File file, String fileName) async {
+  void _captureImage() async {
+    if (_attachments.where((att) => att.fileType == 'image').length >= 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Maximum 2 images allowed')),
+      );
+      return;
+    }
     try {
+      final picker = ImagePicker();
+      final XFile? photo = await picker.pickImage(source: ImageSource.camera, imageQuality: 85);
+      if (photo != null) {
+        final bytes = await photo.readAsBytes();
+        final fileName = photo.name;
+        if (!RobustFilePicker.isValidFileType(fileName, ['jpg', 'jpeg', 'png', 'gif'])) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Please capture JPG, PNG, or GIF')),
+          );
+          return;
+        }
+        if (!RobustFilePicker.isValidFileSize(bytes, 5)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Image size must be less than 5MB')),
+          );
+          return;
+        }
+        await _uploadFileFromBytes(bytes, fileName);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error capturing image: $e')),
+        );
+      }
+    }
+  }
+
+  String _contentTypeForExtension(String ext) {
+    switch (ext.toLowerCase()) {
+      case 'pdf':
+        return 'application/pdf';
+      case 'doc':
+        return 'application/msword';
+      case 'docx':
+        return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      case 'jpg':
+      case 'jpeg':
+        return 'image/jpeg';
+      case 'png':
+        return 'image/png';
+      case 'gif':
+        return 'image/gif';
+      default:
+        return 'application/octet-stream';
+    }
+  }
+
+  Future<void> _uploadFile(File file, String fileName, {bool retried = false}) async {
+    try {
+      setState(() { _isUploading = true; _uploadProgress = null; });
       // Check file size (10MB limit)
       final fileSize = await file.length();
       if (fileSize > 10 * 1024 * 1024) { // 10MB in bytes
@@ -474,8 +605,15 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
       }
 
       final storageRef = FirebaseStorage.instance.ref().child('prescriptions/${widget.patientId}/${DateTime.now().millisecondsSinceEpoch}_$fileName');
-      final uploadTask = storageRef.putFile(file);
-      final snapshot = await uploadTask;
+      final ext = fileName.toLowerCase().split('.').last;
+      final metadata = SettableMetadata(contentType: _contentTypeForExtension(ext));
+      final uploadTask = storageRef.putFile(file, metadata);
+      uploadTask.snapshotEvents.listen((event) {
+        if (mounted && event.totalBytes > 0) {
+          setState(() { _uploadProgress = event.bytesTransferred / event.totalBytes; });
+        }
+      });
+      final snapshot = await uploadTask.whenComplete(() {});
       final downloadUrl = await snapshot.ref.getDownloadURL();
 
       setState(() {
@@ -493,27 +631,45 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
         const SnackBar(content: Text('File uploaded successfully')),
       );
     } catch (e) {
+      if (!retried) {
+        final retryName = 'retry_${DateTime.now().millisecondsSinceEpoch}_$fileName';
+        await _uploadFile(file, retryName, retried: true);
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error uploading file: $e')),
       );
+    } finally {
+      if (mounted) setState(() { _isUploading = false; _uploadProgress = null; });
     }
   }
 
-  Future<void> _uploadFileFromBytes(Uint8List bytes, String fileName) async {
+  Future<void> _uploadFileFromBytes(Uint8List bytes, String fileName, {bool retried = false}) async {
     try {
-      // Check file size (10MB limit)
+      if (bytes.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Selected file is empty')),
+        );
+        return;
+      }
+      setState(() { _isUploading = true; _uploadProgress = null; });
       final fileSize = bytes.length;
-      if (fileSize > 10 * 1024 * 1024) { // 10MB in bytes
+      final fileExtension = fileName.toLowerCase().split('.').last;
+      
+      // Different size limits based on file type
+      final bool isPdf = ['pdf', 'doc', 'docx'].contains(fileExtension);
+      final maxSizeMB = isPdf ? 10 : 5;
+      
+      if (fileSize > maxSizeMB * 1024 * 1024) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('File size must be less than 10MB')),
+            SnackBar(content: Text('File size must be less than ${maxSizeMB}MB')),
           );
         }
         return;
       }
 
       // Validate file type
-      final fileExtension = fileName.toLowerCase().split('.').last;
       if (!['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'gif'].contains(fileExtension)) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -523,33 +679,57 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
         return;
       }
 
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Uploading file...'), duration: Duration(seconds: 2)),
+        );
+      }
+
       final storageRef = FirebaseStorage.instance.ref().child('prescriptions/${widget.patientId}/${DateTime.now().millisecondsSinceEpoch}_$fileName');
-      final uploadTask = storageRef.putData(bytes);
-      final snapshot = await uploadTask;
+      final metadata = SettableMetadata(contentType: _contentTypeForExtension(fileExtension));
+      final uploadTask = storageRef.putData(bytes, metadata);
+      uploadTask.snapshotEvents.listen((event) {
+        if (mounted && event.totalBytes > 0) {
+          setState(() { _uploadProgress = event.bytesTransferred / event.totalBytes; });
+        }
+      });
+      final snapshot = await uploadTask.whenComplete(() {});
       final downloadUrl = await snapshot.ref.getDownloadURL();
 
       if (mounted) {
-        setState(() {
-          _attachments.add(PrescriptionAttachment(
-            fileName: fileName,
-            fileUrl: downloadUrl,
-            fileType: _getFileTypeFromExtension(fileExtension),
-            uploadedAt: DateTime.now(),
-            fileSize: fileSize,
-          ));
-        });
-
-        print('DEBUG: File uploaded successfully. Attachments count: ${_attachments.length}');
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('File uploaded successfully')),
+        // Add to attachments immediately
+        final newAttachment = PrescriptionAttachment(
+          fileName: fileName,
+          fileUrl: downloadUrl,
+          fileType: _getFileTypeFromExtension(fileExtension),
+          uploadedAt: DateTime.now(),
+          fileSize: fileSize,
         );
+        
+        setState(() {
+          _attachments.add(newAttachment);
+        });
+        
+        // Show success message
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('File uploaded successfully')),
+          );
+        }
       }
     } catch (e) {
+      if (!retried) {
+        final retryName = 'retry_${DateTime.now().millisecondsSinceEpoch}_$fileName';
+        await _uploadFileFromBytes(bytes, retryName, retried: true);
+        return;
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error uploading file: $e')),
         );
       }
+    } finally {
+      if (mounted) setState(() { _isUploading = false; _uploadProgress = null; });
     }
   }
 
@@ -579,12 +759,19 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
     setState(() => _isLoading = true);
 
     try {
-      final medications = _medications.map((medData) => Medication(
-        name: medData['name'] ?? '',
-        dosage: medData['dosage'] ?? '',
-        frequency: medData['frequency'] ?? '',
-        duration: medData['duration'] ?? '',
-      )).toList();
+      final medications = _medications.map((medData) {
+        final baseFreq = medData['frequency'] ?? '';
+        final meal = medData['meal'] ?? 'None';
+        final combinedFreq = ((baseFreq == 'Before meals' || baseFreq == 'After meals') && meal != 'None')
+            ? '$baseFreq ($meal)'
+            : baseFreq;
+        return Medication(
+          name: medData['name'] ?? '',
+          dosage: medData['dosage'] ?? '',
+          frequency: combinedFreq,
+          duration: medData['duration'] ?? '',
+        );
+      }).toList();
 
       final prescription = Prescription(
         patientId: widget.patientId,

@@ -16,6 +16,7 @@ import 'screens/staff_list_screen.dart';
 import 'screens/add_staff_screen.dart';
 import 'screens/staff_detail_screen.dart';
 import 'screens/change_password_screen.dart';
+import 'screens/patient_donations_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -49,6 +50,7 @@ class SpandanCareApp extends StatelessWidget {
         StaffListScreen.routeName: (_) => const StaffListScreen(),
         AddStaffScreen.routeName: (_) => const AddStaffScreen(),
         DonationsScreen.routeName: (_) => const DonationsScreen(),
+        PatientDonationsScreen.routeName: (_) => const PatientDonationsScreen(),
       },
       onGenerateRoute: (settings) {
         if (settings.name == PatientDetailScreen.routeName) {
@@ -84,3 +86,8 @@ class SpandanCareApp extends StatelessWidget {
     );
   }
 }
+
+
+
+
+
