@@ -8,7 +8,10 @@ import 'dart:typed_data';
 import '../models/report.dart';
 import '../utils/robust_file_picker.dart';
 import '../utils/cloudinary_uploader.dart';
+import '../utils/whatsapp_service.dart';
+import '../models/patient.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../utils/whatsapp_sender.dart';
 
 class ReportDetailsDialog extends StatelessWidget {
   const ReportDetailsDialog({super.key, required this.report});
@@ -32,10 +35,26 @@ class ReportDetailsDialog extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text('Report Details', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
-                ),
+                Row(children: [
+                  IconButton(
+                    tooltip: 'Send to Family via WhatsApp',
+                    onPressed: () async {
+                      final attachments = report.attachments ?? [];
+                      final urls = attachments.map((a) => a.fileUrl).take(10).join('\n');
+                      final msg = 'Report: ${report.title}\nType: ${report.reportType}\nDate: ${report.dateGenerated.day}/${report.dateGenerated.month}/${report.dateGenerated.year}\n${urls.isEmpty ? '' : '\nAttachments:\n$urls'}';
+                      await WhatsAppSender.sendMessageToFamily(
+                        context: context,
+                        patientId: report.patientId,
+                        message: msg,
+                      );
+                    },
+                    icon: Icon(Icons.send, color: Colors.green),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                ]),
               ],
             ),
             const Divider(),
@@ -95,6 +114,27 @@ class ReportDetailsDialog extends StatelessWidget {
                                 IconButton(
                                   icon: const Icon(Icons.open_in_new),
                             onPressed: () => _downloadFile(attachment.fileUrl, attachment.fileName),
+                                ),
+                                IconButton(
+                                  tooltip: 'Send via WhatsApp',
+                                  icon: const Icon(Icons.share),
+                                  onPressed: () async {
+                                    final snap = await FirebaseFirestore.instance.collection('patients').doc(report.patientId).get();
+                                    final patient = Patient.fromMap(snap.id, snap.data() ?? {});
+                                    final to = patient.familyMobile ?? patient.telephoneNo;
+                                    if ((to ?? '').isEmpty) return;
+                                    final isDoc = ['pdf','doc','docx'].contains(attachment.fileType);
+                                    try {
+                                      if (isDoc) {
+                                        await WhatsAppService.sendDocument(to: to!, link: attachment.fileUrl, filename: attachment.fileName, caption: report.title);
+                                      } else {
+                                        await WhatsAppService.sendImage(to: to!, link: attachment.fileUrl, caption: report.title);
+                                      }
+                                      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sent via WhatsApp')));
+                                    } catch (e) {
+                                      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('WhatsApp send failed: $e')));
+                                    }
+                                  },
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.edit),
@@ -273,7 +313,7 @@ class _AddReportDialogState extends State<AddReportDialog> {
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _doctorId,
-                        decoration: const InputDecoration(labelText: 'Doctor ID'),
+                        decoration: const InputDecoration(labelText: 'Doctor Name'),
                         validator: (value) => value?.isEmpty == true ? 'Required' : null,
                       ),
                       const SizedBox(height: 16),

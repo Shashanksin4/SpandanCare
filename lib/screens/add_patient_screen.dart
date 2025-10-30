@@ -1,9 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:crypto/crypto.dart';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../models/patient.dart';
-import '../models/app_user.dart';
 
 class AddPatientScreen extends StatefulWidget {
   const AddPatientScreen({super.key});
@@ -23,8 +20,12 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
   final TextEditingController _weight = TextEditingController();
   final TextEditingController _diagnosis = TextEditingController();
   final TextEditingController _doctorId = TextEditingController();
-  final TextEditingController _kioskIp = TextEditingController();
-  final TextEditingController _kioskAddress = TextEditingController();
+  final TextEditingController _familyName = TextEditingController();
+  final TextEditingController _familyMobile = TextEditingController();
+  final TextEditingController _familyEmail = TextEditingController();
+  final TextEditingController _familyAddress = TextEditingController();
+  final TextEditingController _emergencyContact = TextEditingController();
+  final TextEditingController _emergencyMemberName = TextEditingController();
   final TextEditingController _presentComplaint = TextEditingController();
   final TextEditingController _pastHistory = TextEditingController();
   final TextEditingController _parental = TextEditingController();
@@ -36,8 +37,6 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
 
   CollectionReference<Map<String, Object?>> get _patients =>
       FirebaseFirestore.instance.collection('patients');
-  CollectionReference<Map<String, Object?>> get _users =>
-      FirebaseFirestore.instance.collection('users');
 
   @override
   void dispose() {
@@ -49,33 +48,26 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
     _weight.dispose();
     _diagnosis.dispose();
     _doctorId.dispose();
-    _kioskIp.dispose();
-    _kioskAddress.dispose();
+    _familyName.dispose();
+    _familyMobile.dispose();
+    _familyEmail.dispose();
+    _familyAddress.dispose();
+    _emergencyContact.dispose();
+    _emergencyMemberName.dispose();
     _presentComplaint.dispose();
     _pastHistory.dispose();
     _parental.dispose();
     super.dispose();
   }
 
-  String _generateFamilyUsername(String patientName) {
-    final cleanName = patientName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
-    final timestamp = DateTime.now().millisecondsSinceEpoch.toString().substring(8);
-    return '${cleanName.substring(0, cleanName.length > 6 ? 6 : cleanName.length)}$timestamp';
-  }
-
-  String _generateFamilyPassword() {
-    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-    final random = DateTime.now().millisecondsSinceEpoch;
-    return List.generate(8, (index) => chars[(random + index) % chars.length]).join();
-  }
+  // Family credentials generation removed (no longer used)
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
     
     try {
-      final familyUsername = _generateFamilyUsername(_name.text.trim());
-      final familyPassword = _generateFamilyPassword();
+      // Family credentials no longer used
       
       final patient = Patient(
         name: _name.text.trim(),
@@ -89,12 +81,18 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
         doctorId: _doctorId.text.trim(),
         telephoneNo: _telephoneNo.text.trim(),
         weight: double.tryParse(_weight.text.trim()) ?? 0.0,
-        kioskIp: _kioskIp.text.trim().isEmpty ? null : _kioskIp.text.trim(),
-        kioskAddress: _kioskAddress.text.trim().isEmpty ? null : _kioskAddress.text.trim(),
+        kioskIp: null,
+        kioskAddress: null,
+        familyName: _familyName.text.trim().isEmpty ? null : _familyName.text.trim(),
+        familyMobile: _familyMobile.text.trim().isEmpty ? null : _familyMobile.text.trim(),
+        familyEmail: _familyEmail.text.trim().isEmpty ? null : _familyEmail.text.trim(),
+        familyAddress: _familyAddress.text.trim().isEmpty ? null : _familyAddress.text.trim(),
+        emergencyContact: _emergencyContact.text.trim().isEmpty ? null : _emergencyContact.text.trim(),
+        emergencyMemberName: _emergencyMemberName.text.trim().isEmpty ? null : _emergencyMemberName.text.trim(),
         presentComplaint: _presentComplaint.text.trim(),
         pastHistory: _pastHistory.text.trim(),
         parental: _parental.text.trim(),
-        familyUsername: null, // Family role removed
+        familyUsername: null,
         familyPassword: null,
       );
 
@@ -249,14 +247,14 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _telephoneNo,
-                        decoration: const InputDecoration(labelText: 'Telephone No. *'),
+                        decoration: const InputDecoration(labelText: 'Telephone No. (10 digits) *'),
                         keyboardType: TextInputType.phone,
+                        maxLength: 10,
                         validator: (v) {
                           if (v == null || v.trim().isEmpty) return 'Required';
-                          // Validate phone number (digits only, 8-15 digits)
-                          final phoneRegex = RegExp(r'^[0-9]{8,15}$');
+                          final phoneRegex = RegExp(r'^[0-9]{10}$');
                           if (!phoneRegex.hasMatch(v.trim())) {
-                            return 'Enter valid phone number (8-15 digits)';
+                            return 'Enter 10-digit phone number';
                           }
                           return null;
                         },
@@ -298,7 +296,7 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _doctorId,
-                        decoration: const InputDecoration(labelText: 'Doctor ID *'),
+                        decoration: const InputDecoration(labelText: 'Doctor Name *'),
                         validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
                       ),
                       const SizedBox(height: 12),
@@ -333,32 +331,79 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text('Kiosk Information (Optional)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                      const Text('Family Member Information', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 16),
                       TextFormField(
-                        controller: _kioskIp,
-                        decoration: const InputDecoration(labelText: 'Kiosk IP'),
-                        keyboardType: TextInputType.number,
-                        validator: (v) {
-                          final value = v?.trim() ?? '';
-                          if (value.isEmpty) return null; // optional
-                          final ipRegex = RegExp(r'^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$');
-                          if (!ipRegex.hasMatch(value)) return 'Enter valid IPv4 like 192.168.1.10';
-                          final parts = value.split('.').map(int.parse).toList();
-                          if (parts.any((p) => p < 0 || p > 255)) return 'Enter valid IPv4';
-                          return null;
-                        },
+                        controller: _familyName,
+                        decoration: const InputDecoration(labelText: 'Family Member Name'),
+                        textCapitalization: TextCapitalization.words,
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: _familyMobile,
+                              decoration: const InputDecoration(labelText: 'Family Mobile No. (10 digits)'),
+                              keyboardType: TextInputType.phone,
+                              validator: (v) {
+                                final value = v?.trim() ?? '';
+                                if (value.isEmpty) return null;
+                                final phoneRegex = RegExp(r'^[0-9]{10}$');
+                                if (!phoneRegex.hasMatch(value)) return 'Enter 10-digit phone';
+                                return null;
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: TextFormField(
+                              controller: _familyEmail,
+                              decoration: const InputDecoration(labelText: 'Family Email'),
+                              keyboardType: TextInputType.emailAddress,
+                              validator: (v) {
+                                final value = v?.trim() ?? '';
+                                if (value.isEmpty) return null;
+                                final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+                                if (!emailRegex.hasMatch(value)) return 'Enter valid email';
+                                return null;
+                              },
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
-                        controller: _kioskAddress,
-                        decoration: const InputDecoration(labelText: 'Kiosk Address'),
+                        controller: _familyAddress,
+                        decoration: const InputDecoration(labelText: 'Family Address'),
                         maxLines: 2,
-                        validator: (v) {
-                          if ((v ?? '').isEmpty) return null; // optional
-                          if (v!.trim().length < 3) return 'Enter valid kiosk address';
-                          return null;
-                        },
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: _emergencyMemberName,
+                              decoration: const InputDecoration(labelText: 'Emergency Member Name'),
+                              textCapitalization: TextCapitalization.words,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: TextFormField(
+                              controller: _emergencyContact,
+                              decoration: const InputDecoration(labelText: 'Emergency Contact No. (10 digits)'),
+                              keyboardType: TextInputType.phone,
+                              validator: (v) {
+                                final value = v?.trim() ?? '';
+                                if (value.isEmpty) return null;
+                                final phoneRegex = RegExp(r'^[0-9]{10}$');
+                                if (!phoneRegex.hasMatch(value)) return 'Enter 10-digit phone';
+                                return null;
+                              },
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

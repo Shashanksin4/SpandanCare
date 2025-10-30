@@ -17,6 +17,8 @@ class PatientsListScreen extends StatefulWidget {
 class _PatientsListScreenState extends State<PatientsListScreen> {
   bool _isStaff = false;
   String? _username;
+  final TextEditingController _search = TextEditingController();
+  String _query = '';
 
   CollectionReference<Map<String, Object?>> get _patients =>
       FirebaseFirestore.instance.collection('patients');
@@ -33,6 +35,38 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Patients'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(64),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: TextField(
+              controller: _search,
+              decoration: InputDecoration(
+                hintText: 'Search patients by name',
+                prefixIcon: const Icon(Icons.search),
+                filled: true,
+                fillColor: Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.6),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () {
+                          setState(() {
+                            _query = '';
+                            _search.clear();
+                          });
+                        },
+                      ),
+              ),
+              onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+            ),
+          ),
+        ),
         actions: _isStaff ? null : [
           IconButton(
             onPressed: () => Navigator.pushNamed(context, AddPatientScreen.routeName),
@@ -50,7 +84,13 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
           if (snapshot.hasError) {
             return Center(child: Text('Error: ${snapshot.error}'));
           }
-          final docs = snapshot.data?.docs ?? [];
+          List<QueryDocumentSnapshot<Map<String, Object?>>> docs = snapshot.data?.docs ?? [];
+          if (_query.isNotEmpty) {
+            docs = docs.where((d) {
+              final name = (d.data()['name'] as String? ?? '').toLowerCase();
+              return name.contains(_query);
+            }).toList();
+          }
           if (docs.isEmpty) {
             return const Center(
               child: Padding(
@@ -80,12 +120,22 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
                     backgroundColor: patient.sex == 'Male' ? Colors.blue : Colors.pink,
                     child: Text(patient.name.isNotEmpty ? patient.name[0].toUpperCase() : '?'),
                   ),
-                  title: Text(patient.name),
+                  isThreeLine: true,
+                  title: Row(
+                    children: [
+                      Expanded(child: Text(
+                        patient.name,
+                        softWrap: true,
+                        maxLines: 2,
+                      )),
+                      _statusChip((patient.isActive ?? true)),
+                    ],
+                  ),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${patient.age} years • ${patient.sex}'),
-                      Text('${patient.diagnosis} • Admitted: ${_formatDate(patient.dateOfArrival)}'),
+                      Text('${patient.age} years • ${patient.sex}', softWrap: true),
+                      Text('${patient.diagnosis} • Admitted: ${_formatDate(patient.dateOfArrival)}', softWrap: true),
                       if (patient.createdAt != null)
                         Text('Added: ${_formatDateTime(patient.createdAt!)}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
                       if (patient.familyUsername != null)
@@ -123,5 +173,19 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
 
   String _formatDateTime(DateTime dateTime) {
     return '${dateTime.day}/${dateTime.month}/${dateTime.year} at ${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
+  }
+
+  Widget _statusChip(bool active) {
+    final color = active ? Colors.green : Colors.red;
+    final label = active ? 'Active' : 'Inactive';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        border: Border.all(color: color.withOpacity(0.6)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(label, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
+    );
   }
 }

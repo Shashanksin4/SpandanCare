@@ -23,6 +23,13 @@ class Patient {
     this.dischargeNotes,
     this.kioskIp,
     this.kioskAddress,
+    this.isActive,
+    this.familyName,
+    this.familyMobile,
+    this.familyEmail,
+    this.familyAddress,
+    this.emergencyContact,
+    this.emergencyMemberName,
     this.familyUsername,
     this.familyPassword,
     this.createdAt,
@@ -48,6 +55,13 @@ class Patient {
   final double weight;
   final String? kioskIp;
   final String? kioskAddress;
+  final bool? isActive; // whether patient is active for further additions
+  final String? familyName;
+  final String? familyMobile;
+  final String? familyEmail;
+  final String? familyAddress;
+  final String? emergencyContact;
+  final String? emergencyMemberName;
   final String presentComplaint;
   final String pastHistory;
   final String parental;
@@ -76,6 +90,13 @@ class Patient {
       'weight': weight,
       'kioskIp': kioskIp,
       'kioskAddress': kioskAddress,
+      'isActive': isActive ?? true,
+      'familyName': familyName,
+      'familyMobile': familyMobile,
+      'familyEmail': familyEmail,
+      'familyAddress': familyAddress,
+      'emergencyContact': emergencyContact,
+      'emergencyMemberName': emergencyMemberName,
       'presentComplaint': presentComplaint,
       'pastHistory': pastHistory,
       'parental': parental,
@@ -107,6 +128,13 @@ class Patient {
       weight: (data['weight'] as num?)?.toDouble() ?? 0.0,
       kioskIp: data['kioskIp'] as String?,
       kioskAddress: data['kioskAddress'] as String?,
+      isActive: (data['isActive'] as bool?) ?? true,
+      familyName: data['familyName'] as String?,
+      familyMobile: data['familyMobile'] as String?,
+      familyEmail: data['familyEmail'] as String?,
+      familyAddress: data['familyAddress'] as String?,
+      emergencyContact: data['emergencyContact'] as String?,
+      emergencyMemberName: data['emergencyMemberName'] as String?,
       presentComplaint: (data['presentComplaint'] as String?) ?? '',
       pastHistory: (data['pastHistory'] as String?) ?? '',
       parental: (data['parental'] as String?) ?? '',

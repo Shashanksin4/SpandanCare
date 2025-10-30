@@ -10,6 +10,7 @@ import '../models/report.dart';
 import '../utils/robust_file_picker.dart';
 import '../utils/cloudinary_uploader.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../utils/whatsapp_sender.dart';
 
 class PrescriptionDetailsDialog extends StatelessWidget {
   const PrescriptionDetailsDialog({super.key, required this.prescription});
@@ -33,10 +34,26 @@ class PrescriptionDetailsDialog extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text('Prescription Details', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
-                ),
+                Row(children: [
+                  IconButton(
+                    tooltip: 'Send to Family via WhatsApp',
+                    onPressed: () async {
+                      final urls = (prescription.attachments ?? []).map((a) => a.fileUrl).take(10).join('\n');
+                      final meds = prescription.medications.map((m) => '- ${m.name} ${m.dosage} ${m.frequency} ${m.duration}').join('\n');
+                      final msg = 'Prescription ${prescription.datePrescribed.day}/${prescription.datePrescribed.month}/${prescription.datePrescribed.year}\nMedications:\n$meds${urls.isEmpty ? '' : '\n\nAttachments:\n$urls'}';
+                      await WhatsAppSender.sendMessageToFamily(
+                        context: context,
+                        patientId: prescription.patientId,
+                        message: msg,
+                      );
+                    },
+                    icon: Icon(Icons.send, color: Colors.green),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                ]),
               ],
             ),
             const Divider(),
@@ -247,7 +264,7 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
                     children: [
                       TextFormField(
                         controller: _doctorId,
-                        decoration: const InputDecoration(labelText: 'Doctor ID'),
+                        decoration: const InputDecoration(labelText: 'Doctor Name'),
                         validator: (value) => value?.isEmpty == true ? 'Required' : null,
                       ),
                       const SizedBox(height: 16),

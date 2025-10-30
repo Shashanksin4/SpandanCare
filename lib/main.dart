@@ -15,15 +15,27 @@ import 'screens/add_patient_screen.dart';
 import 'screens/staff_list_screen.dart';
 import 'screens/add_staff_screen.dart';
 import 'screens/staff_detail_screen.dart';
-import 'screens/change_password_screen.dart';
 import 'screens/patient_donations_screen.dart';
+import 'screens/edit_patient_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  try {
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+    } else {
+      Firebase.app();
+    }
+  } on FirebaseException catch (e) {
+    if (e.code == 'duplicate-app') {
+      // Another automatic initializer created the default app; use it.
+      Firebase.app();
+    } else {
+      rethrow;
+    }
+  }
 
   runApp(const SpandanCareApp());
 }
@@ -34,7 +46,7 @@ class SpandanCareApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Spandan Care',
+      title: 'Spandan Care Center',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0E7C86)),
         useMaterial3: true,
@@ -59,6 +71,12 @@ class SpandanCareApp extends StatelessWidget {
             builder: (_) => PatientDetailScreen(
               args: args ?? const PatientDetailArgs(patientId: 'demo'),
             ),
+          );
+        }
+        if (settings.name == EditPatientScreen.routeName) {
+          final args = settings.arguments as EditPatientArgs;
+          return MaterialPageRoute(
+            builder: (_) => EditPatientScreen(args: args),
           );
         }
         if (settings.name == DonationDetailScreen.routeName) {
