@@ -71,6 +71,7 @@ class ReportAttachment {
     required this.uploadedAt,
     this.fileSize,
     this.description,
+    this.cloudinaryPublicId,
   });
 
   final String fileName;
@@ -79,6 +80,7 @@ class ReportAttachment {
   final DateTime uploadedAt;
   final int? fileSize; // in bytes
   final String? description;
+  final String? cloudinaryPublicId;
 
   Map<String, Object?> toMap() {
     return {
@@ -88,6 +90,7 @@ class ReportAttachment {
       'uploadedAt': uploadedAt.toIso8601String(),
       'fileSize': fileSize,
       'description': description,
+      'cloudinaryPublicId': cloudinaryPublicId,
     };
   }
 
@@ -99,6 +102,7 @@ class ReportAttachment {
       uploadedAt: DateTime.tryParse((data['uploadedAt'] as String?) ?? '') ?? DateTime.now(),
       fileSize: data['fileSize'] as int?,
       description: data['description'] as String?,
+      cloudinaryPublicId: data['cloudinaryPublicId'] as String?,
     );
   }
 }

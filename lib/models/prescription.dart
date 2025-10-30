@@ -100,6 +100,7 @@ class PrescriptionAttachment {
     required this.fileType,
     required this.uploadedAt,
     this.fileSize,
+    this.cloudinaryPublicId,
   });
 
   final String fileName;
@@ -107,6 +108,7 @@ class PrescriptionAttachment {
   final String fileType; // 'pdf', 'image', etc.
   final DateTime uploadedAt;
   final int? fileSize; // in bytes
+  final String? cloudinaryPublicId;
 
   Map<String, Object?> toMap() {
     return {
@@ -115,6 +117,7 @@ class PrescriptionAttachment {
       'fileType': fileType,
       'uploadedAt': uploadedAt.toIso8601String(),
       'fileSize': fileSize,
+      'cloudinaryPublicId': cloudinaryPublicId,
     };
   }
 
@@ -125,6 +128,7 @@ class PrescriptionAttachment {
       fileType: (data['fileType'] as String?) ?? '',
       uploadedAt: DateTime.tryParse((data['uploadedAt'] as String?) ?? '') ?? DateTime.now(),
       fileSize: data['fileSize'] as int?,
+      cloudinaryPublicId: data['cloudinaryPublicId'] as String?,
     );
   }
 }

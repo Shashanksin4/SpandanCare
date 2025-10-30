@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:open_file/open_file.dart';
@@ -9,6 +8,8 @@ import 'dart:typed_data';
 import '../models/prescription.dart';
 import '../models/report.dart';
 import '../utils/robust_file_picker.dart';
+import '../utils/cloudinary_uploader.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class PrescriptionDetailsDialog extends StatelessWidget {
   const PrescriptionDetailsDialog({super.key, required this.prescription});
@@ -84,17 +85,74 @@ class PrescriptionDetailsDialog extends StatelessWidget {
                     if (prescription.attachments?.isNotEmpty == true) ...[
                       const SizedBox(height: 16),
                       const Text('Attachments:', style: TextStyle(fontWeight: FontWeight.bold)),
-                      ...prescription.attachments!.map((attachment) => Card(
+                      ...prescription.attachments!.asMap().entries.map((entry) {
+                        final idx = entry.key;
+                        final attachment = entry.value;
+                        return Card(
                         child: ListTile(
                           leading: Icon(_getFileIcon(attachment.fileType)),
                           title: Text(attachment.fileName),
                           subtitle: Text('${attachment.fileType.toUpperCase()} • ${_formatFileSize(attachment.fileSize)}'),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.download),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.open_in_new),
                             onPressed: () => _downloadFile(attachment.fileUrl, attachment.fileName),
                           ),
-                        ),
-                      )),
+                                IconButton(
+                                  icon: const Icon(Icons.edit),
+                                  onPressed: () async {
+                                    final nameCtrl = TextEditingController(text: attachment.fileName);
+                                    final newName = await showDialog<String>(
+                                      context: context,
+                                      builder: (ctx) => AlertDialog(
+                                        title: const Text('Rename Attachment'),
+                                        content: TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'File name')),
+                                        actions: [
+                                          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                                          ElevatedButton(onPressed: () => Navigator.pop(ctx, nameCtrl.text.trim()), child: const Text('Save')),
+                                        ],
+                                      ),
+                                    );
+                                    if (newName != null && newName.isNotEmpty) {
+                                      final updated = List<PrescriptionAttachment>.from(prescription.attachments!);
+                                      updated[idx] = PrescriptionAttachment(
+                                        fileName: newName,
+                                        fileUrl: attachment.fileUrl,
+                                        fileType: attachment.fileType,
+                                        uploadedAt: attachment.uploadedAt,
+                                        fileSize: attachment.fileSize,
+                                        cloudinaryPublicId: attachment.cloudinaryPublicId,
+                                      );
+                                      await FirebaseFirestore.instance.collection('prescriptions').doc(prescription.prescriptionId).update({
+                                        'attachments': updated.map((a) => a.toMap()).toList(),
+                                      });
+                                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Attachment updated')));
+                                    }
+                                  },
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.delete),
+                                  onPressed: () async {
+                                    try {
+                                      if ((attachment.cloudinaryPublicId ?? '').isNotEmpty) {
+                                        await CloudinaryDeletion.deleteByPublicId(attachment.cloudinaryPublicId!);
+                                      }
+                                    } catch (_) {}
+                                    final updated = List<PrescriptionAttachment>.from(prescription.attachments!);
+                                    updated.removeAt(idx);
+                                    await FirebaseFirestore.instance.collection('prescriptions').doc(prescription.prescriptionId).update({
+                                      'attachments': updated.map((a) => a.toMap()).toList(),
+                                    });
+                                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Attachment deleted')));
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
                     ],
                   ],
                 ),
@@ -373,13 +431,61 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
                               leading: Icon(_getFileIcon(attachment.fileType)),
                               title: Text(attachment.fileName),
                               subtitle: Text('${attachment.fileType.toUpperCase()} • ${_formatFileSize(attachment.fileSize)}'),
-                              trailing: IconButton(
-                                onPressed: () {
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.open_in_new),
+                                    onPressed: () async {
+                                      final uri = Uri.parse(attachment.fileUrl);
+                                      if (await canLaunchUrl(uri)) {
+                                        await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                      }
+                                    },
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.edit),
+                                    onPressed: () async {
+                                      final controller = TextEditingController(text: attachment.fileName);
+                                      final result = await showDialog<String>(
+                                        context: context,
+                                        builder: (ctx) => AlertDialog(
+                                          title: const Text('Rename Attachment'),
+                                          content: TextField(controller: controller, decoration: const InputDecoration(labelText: 'File name')),
+                                          actions: [
+                                            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                                            ElevatedButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Save')),
+                                          ],
+                                        ),
+                                      );
+                                      if (result != null && result.isNotEmpty) {
+                                        setState(() {
+                                          _attachments[entry.key] = PrescriptionAttachment(
+                                            fileName: result,
+                                            fileUrl: attachment.fileUrl,
+                                            fileType: attachment.fileType,
+                                            uploadedAt: attachment.uploadedAt,
+                                            fileSize: attachment.fileSize,
+                                            cloudinaryPublicId: attachment.cloudinaryPublicId,
+                                          );
+                                        });
+                                      }
+                                    },
+                                  ),
+                                  IconButton(
+                                    onPressed: () async {
+                                      try {
+                                        if ((attachment.cloudinaryPublicId ?? '').isNotEmpty) {
+                                          await CloudinaryDeletion.deleteByPublicId(attachment.cloudinaryPublicId!);
+                                        }
+                                      } catch (_) {}
                                   setState(() {
                                     _attachments.removeAt(entry.key);
                                   });
                                 },
                                 icon: const Icon(Icons.delete),
+                                  ),
+                                ],
                               ),
                             ),
                           );
@@ -604,17 +710,13 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
         return;
       }
 
-      final storageRef = FirebaseStorage.instance.ref().child('prescriptions/${widget.patientId}/${DateTime.now().millisecondsSinceEpoch}_$fileName');
       final ext = fileName.toLowerCase().split('.').last;
-      final metadata = SettableMetadata(contentType: _contentTypeForExtension(ext));
-      final uploadTask = storageRef.putFile(file, metadata);
-      uploadTask.snapshotEvents.listen((event) {
-        if (mounted && event.totalBytes > 0) {
-          setState(() { _uploadProgress = event.bytesTransferred / event.totalBytes; });
-        }
-      });
-      final snapshot = await uploadTask.whenComplete(() {});
-      final downloadUrl = await snapshot.ref.getDownloadURL();
+      final result = await CloudinaryUploader.uploadFile(
+        file: file,
+        folder: 'prescriptions/${widget.patientId}',
+        publicId: '${DateTime.now().millisecondsSinceEpoch}_$fileName',
+      );
+      final downloadUrl = result.secureUrl;
 
       setState(() {
         _attachments.add(PrescriptionAttachment(
@@ -623,6 +725,7 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
           fileType: _getFileTypeFromExtension(fileExtension),
           uploadedAt: DateTime.now(),
           fileSize: fileSize,
+          cloudinaryPublicId: result.publicId,
         ));
       });
 
@@ -685,16 +788,13 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
         );
       }
 
-      final storageRef = FirebaseStorage.instance.ref().child('prescriptions/${widget.patientId}/${DateTime.now().millisecondsSinceEpoch}_$fileName');
-      final metadata = SettableMetadata(contentType: _contentTypeForExtension(fileExtension));
-      final uploadTask = storageRef.putData(bytes, metadata);
-      uploadTask.snapshotEvents.listen((event) {
-        if (mounted && event.totalBytes > 0) {
-          setState(() { _uploadProgress = event.bytesTransferred / event.totalBytes; });
-        }
-      });
-      final snapshot = await uploadTask.whenComplete(() {});
-      final downloadUrl = await snapshot.ref.getDownloadURL();
+      final result = await CloudinaryUploader.uploadBytes(
+        bytes: bytes,
+        fileName: fileName,
+        folder: 'prescriptions/${widget.patientId}',
+        publicId: '${DateTime.now().millisecondsSinceEpoch}_$fileName',
+      );
+      final downloadUrl = result.secureUrl;
 
       if (mounted) {
         // Add to attachments immediately
@@ -704,6 +804,7 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
           fileType: _getFileTypeFromExtension(fileExtension),
           uploadedAt: DateTime.now(),
           fileSize: fileSize,
+          cloudinaryPublicId: result.publicId,
         );
         
         setState(() {

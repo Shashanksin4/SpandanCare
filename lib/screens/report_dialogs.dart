@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:open_file/open_file.dart';
@@ -8,6 +7,8 @@ import 'dart:io';
 import 'dart:typed_data';
 import '../models/report.dart';
 import '../utils/robust_file_picker.dart';
+import '../utils/cloudinary_uploader.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class ReportDetailsDialog extends StatelessWidget {
   const ReportDetailsDialog({super.key, required this.report});
@@ -80,17 +81,82 @@ class ReportDetailsDialog extends StatelessWidget {
                     if (report.attachments?.isNotEmpty == true) ...[
                       const SizedBox(height: 16),
                       const Text('Attachments:', style: TextStyle(fontWeight: FontWeight.bold)),
-                      ...report.attachments!.map((attachment) => Card(
+                      ...report.attachments!.asMap().entries.map((entry) {
+                        final idx = entry.key;
+                        final attachment = entry.value;
+                        return Card(
                         child: ListTile(
                           leading: Icon(_getFileIcon(attachment.fileType)),
                           title: Text(attachment.fileName),
                           subtitle: Text('${attachment.fileType.toUpperCase()} • ${_formatFileSize(attachment.fileSize)}'),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.download),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.open_in_new),
                             onPressed: () => _downloadFile(attachment.fileUrl, attachment.fileName),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.edit),
+                                  onPressed: () async {
+                                    final nameCtrl = TextEditingController(text: attachment.fileName);
+                                    final descCtrl = TextEditingController(text: attachment.description ?? '');
+                                    final result = await showDialog<Map<String, String>>(
+                                      context: context,
+                                      builder: (ctx) => AlertDialog(
+                                        title: const Text('Edit Attachment'),
+                                        content: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'File name')),
+                                            TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'Description (optional)')),
+                                          ],
+                                        ),
+                                        actions: [
+                                          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                                          ElevatedButton(onPressed: () => Navigator.pop(ctx, { 'name': nameCtrl.text.trim(), 'desc': descCtrl.text.trim() }), child: const Text('Save')),
+                                        ],
+                                      ),
+                                    );
+                                    if (result != null && (result['name']?.isNotEmpty ?? false)) {
+                                      final updated = List<ReportAttachment>.from(report.attachments!);
+                                      updated[idx] = ReportAttachment(
+                                        fileName: result['name']!,
+                                        fileUrl: attachment.fileUrl,
+                                        fileType: attachment.fileType,
+                                        uploadedAt: attachment.uploadedAt,
+                                        fileSize: attachment.fileSize,
+                                        description: (result['desc']?.isEmpty ?? true) ? null : result['desc'],
+                                        cloudinaryPublicId: attachment.cloudinaryPublicId,
+                                      );
+                                      await FirebaseFirestore.instance.collection('reports').doc(report.reportId).update({
+                                        'attachments': updated.map((a) => a.toMap()).toList(),
+                                      });
+                                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Attachment updated')));
+                                    }
+                                  },
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.delete),
+                                  onPressed: () async {
+                                    try {
+                                      if ((attachment.cloudinaryPublicId ?? '').isNotEmpty) {
+                                        await CloudinaryDeletion.deleteByPublicId(attachment.cloudinaryPublicId!);
+                                      }
+                                    } catch (_) {}
+                                    final updated = List<ReportAttachment>.from(report.attachments!);
+                                    updated.removeAt(idx);
+                                    await FirebaseFirestore.instance.collection('reports').doc(report.reportId).update({
+                                      'attachments': updated.map((a) => a.toMap()).toList(),
+                                    });
+                                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Attachment deleted')));
+                                  },
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      )),
+                        );
+                      }),
                     ],
                   ],
                 ),
@@ -299,13 +365,69 @@ class _AddReportDialogState extends State<AddReportDialog> {
                               leading: Icon(_getFileIcon(attachment.fileType)),
                               title: Text(attachment.fileName),
                               subtitle: Text('${attachment.fileType.toUpperCase()} • ${_formatFileSize(attachment.fileSize)}'),
-                              trailing: IconButton(
-                                onPressed: () {
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.open_in_new),
+                                    onPressed: () async {
+                                      final uri = Uri.parse(attachment.fileUrl);
+                                      if (await canLaunchUrl(uri)) {
+                                        await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                      }
+                                    },
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.edit),
+                                    onPressed: () async {
+                                      final controller = TextEditingController(text: attachment.fileName);
+                                      final descController = TextEditingController(text: attachment.description ?? '');
+                                      final result = await showDialog<Map<String, String>>(
+                                        context: context,
+                                        builder: (ctx) => AlertDialog(
+                                          title: const Text('Edit Attachment'),
+                                          content: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              TextField(controller: controller, decoration: const InputDecoration(labelText: 'File name')), 
+                                              TextField(controller: descController, decoration: const InputDecoration(labelText: 'Description (optional)')),
+                                            ],
+                                          ),
+                                          actions: [
+                                            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                                            ElevatedButton(onPressed: () => Navigator.pop(ctx, { 'name': controller.text.trim(), 'desc': descController.text.trim() }), child: const Text('Save')),
+                                          ],
+                                        ),
+                                      );
+                                      if (result != null && result['name'] != null && result['name']!.isNotEmpty) {
+                                        setState(() {
+                                          _attachments[entry.key] = ReportAttachment(
+                                            fileName: result['name']!,
+                                            fileUrl: attachment.fileUrl,
+                                            fileType: attachment.fileType,
+                                            uploadedAt: attachment.uploadedAt,
+                                            fileSize: attachment.fileSize,
+                                            description: (result['desc']?.isEmpty ?? true) ? null : result['desc'],
+                                            cloudinaryPublicId: attachment.cloudinaryPublicId,
+                                          );
+                                        });
+                                      }
+                                    },
+                                  ),
+                                  IconButton(
+                                    onPressed: () async {
+                                      try {
+                                        if ((attachment.cloudinaryPublicId ?? '').isNotEmpty) {
+                                          await CloudinaryDeletion.deleteByPublicId(attachment.cloudinaryPublicId!);
+                                        }
+                                      } catch (_) {}
                                   setState(() {
                                     _attachments.removeAt(entry.key);
                                   });
                                 },
                                 icon: const Icon(Icons.delete),
+                                  ),
+                                ],
                               ),
                             ),
                           );
@@ -557,17 +679,14 @@ class _AddReportDialogState extends State<AddReportDialog> {
         return;
       }
 
-      final storageRef = FirebaseStorage.instance.ref().child('reports/${widget.patientId}/${DateTime.now().millisecondsSinceEpoch}_$fileName');
       final ext = fileName.toLowerCase().split('.').last;
-      final metadata = SettableMetadata(contentType: _contentTypeForExtension(ext));
-      final uploadTask = storageRef.putFile(file, metadata);
-      uploadTask.snapshotEvents.listen((event) {
-        if (mounted && event.totalBytes > 0) {
-          setState(() { _uploadProgress = event.bytesTransferred / event.totalBytes; });
-        }
-      });
-      final snapshot = await uploadTask.whenComplete(() {});
-      final downloadUrl = await snapshot.ref.getDownloadURL();
+      final cloudFolder = 'reports/${widget.patientId}';
+      final result = await CloudinaryUploader.uploadFile(
+        file: file,
+        folder: cloudFolder,
+        publicId: '${DateTime.now().millisecondsSinceEpoch}_$fileName',
+      );
+      final downloadUrl = result.secureUrl;
 
       setState(() {
         _attachments.add(ReportAttachment(
@@ -576,6 +695,7 @@ class _AddReportDialogState extends State<AddReportDialog> {
           fileType: ['pdf', 'doc', 'docx'].contains(fileExtension) ? fileExtension : 'image',
           uploadedAt: DateTime.now(),
           fileSize: fileSize,
+          cloudinaryPublicId: result.publicId,
         ));
       });
 
@@ -638,16 +758,13 @@ class _AddReportDialogState extends State<AddReportDialog> {
         );
       }
 
-      final storageRef = FirebaseStorage.instance.ref().child('reports/${widget.patientId}/${DateTime.now().millisecondsSinceEpoch}_$fileName');
-      final metadata = SettableMetadata(contentType: _contentTypeForExtension(fileExtension));
-      final uploadTask = storageRef.putData(bytes, metadata);
-      uploadTask.snapshotEvents.listen((event) {
-        if (mounted && event.totalBytes > 0) {
-          setState(() { _uploadProgress = event.bytesTransferred / event.totalBytes; });
-        }
-      });
-      final snapshot = await uploadTask.whenComplete(() {});
-      final downloadUrl = await snapshot.ref.getDownloadURL();
+      final result = await CloudinaryUploader.uploadBytes(
+        bytes: bytes,
+        fileName: fileName,
+        folder: 'reports/${widget.patientId}',
+        publicId: '${DateTime.now().millisecondsSinceEpoch}_$fileName',
+      );
+      final downloadUrl = result.secureUrl;
 
       if (mounted) {
         // Add to attachments immediately
@@ -657,6 +774,7 @@ class _AddReportDialogState extends State<AddReportDialog> {
           fileType: ['pdf', 'doc', 'docx'].contains(fileExtension) ? fileExtension : 'image',
           uploadedAt: DateTime.now(),
           fileSize: fileSize,
+          cloudinaryPublicId: result.publicId,
         );
         
         setState(() {
