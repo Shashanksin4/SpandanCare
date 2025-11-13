@@ -1,0 +1,44 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <CustomBuild Include="D:\New folder (2)\windows\pdfium-download\CMakeFiles\4cd15fa22020a6097781d341ab8d7cc6\pdfium-download-mkdir.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="D:\New folder (2)\windows\pdfium-download\CMakeFiles\4cd15fa22020a6097781d341ab8d7cc6\pdfium-download-download.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="D:\New folder (2)\windows\pdfium-download\CMakeFiles\4cd15fa22020a6097781d341ab8d7cc6\pdfium-download-update.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="D:\New folder (2)\windows\pdfium-download\CMakeFiles\4cd15fa22020a6097781d341ab8d7cc6\pdfium-download-patch.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="D:\New folder (2)\windows\pdfium-download\CMakeFiles\4cd15fa22020a6097781d341ab8d7cc6\pdfium-download-configure.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="D:\New folder (2)\windows\pdfium-download\CMakeFiles\4cd15fa22020a6097781d341ab8d7cc6\pdfium-download-build.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="D:\New folder (2)\windows\pdfium-download\CMakeFiles\4cd15fa22020a6097781d341ab8d7cc6\pdfium-download-install.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="D:\New folder (2)\windows\pdfium-download\CMakeFiles\4cd15fa22020a6097781d341ab8d7cc6\pdfium-download-test.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="D:\New folder (2)\windows\pdfium-download\CMakeFiles\21e734168c573b6f60c6d719c14efb2f\pdfium-download-complete.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="D:\New folder (2)\windows\pdfium-download\CMakeFiles\9c7d54353b010c448007f791a27f3fce\pdfium-download.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="D:\New folder (2)\windows\pdfium-download\CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="D:\New folder (2)\windows\pdfium-download\CMakeFiles\pdfium-download" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="CMake Rules">
+      <UniqueIdentifier>{A47C1362-C40D-3F41-AE37-7F4A1DF5CA55}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

@@ -14,9 +14,24 @@ class WhatsAppSender {
     }
   }
 
-  static String _normalizeNumber(String raw) {
-    final digits = raw.replaceAll(RegExp(r'[^0-9+]'), '');
-    return digits;
+  static String _normalizeNumber(String raw, {String defaultCountryCode = '91'}) {
+    // Keep only digits and '+'
+    String t = raw.trim();
+    // Remove spaces, hyphens, parentheses
+    t = t.replaceAll(RegExp(r'[^0-9+]+'), '');
+    // Convert 00xx... to +xx...
+    if (t.startsWith('00')) t = '+${t.substring(2)}';
+    // If there is no leading plus, try to infer country code
+    if (!t.startsWith('+')) {
+      // If it's a plain 10-digit Indian-style number, prefix +91 by default
+      final onlyDigits = t.replaceAll(RegExp(r'\D'), '');
+      if (onlyDigits.length == 10) {
+        t = '+$defaultCountryCode$onlyDigits';
+      } else {
+        t = '+$onlyDigits';
+      }
+    }
+    return t;
   }
 
   static Future<void> sendMessageToFamily({
@@ -33,15 +48,21 @@ class WhatsAppSender {
       }
       return;
     }
-    final uri = Uri.parse('https://wa.me/$number?text=${Uri.encodeComponent(message)}');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to open WhatsApp')),
-        );
-      }
+    // Prefer native whatsapp:// scheme; fall back to wa.me on failure
+    final native = Uri.parse('whatsapp://send?phone=$number&text=${Uri.encodeComponent(message)}');
+    final web = Uri.parse('https://wa.me/$number?text=${Uri.encodeComponent(message)}');
+    if (await canLaunchUrl(native)) {
+      await launchUrl(native, mode: LaunchMode.externalApplication);
+      return;
+    }
+    if (await canLaunchUrl(web)) {
+      await launchUrl(web, mode: LaunchMode.externalApplication);
+      return;
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('WhatsApp is not available on this device')),
+      );
     }
   }
 }

@@ -48,6 +48,7 @@ dependencies:
   path_provider: ^2.1.2
   open_file: ^3.5.0
   url_launcher: ^6.3.1
+  shared_preferences: ^2.2.3
 
 dev_dependencies:
   flutter_test:
@@ -60,6 +61,14 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^5.0.0
   flutter_launcher_icons: ^0.13.1
+
+# Launcher icons configuration (run: dart run flutter_launcher_icons)
+flutter_icons:
+  android: true
+  ios: true
+  image_path: Spandan_logo.jpg
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: Spandan_logo.jpg
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -75,15 +84,6 @@ flutter:
   # To add assets to your application, add an assets section, like this:
   assets:
     - Spandan_logo.jpg
-
-# App launcher icons configuration (Android/iOS/macos/web)
-flutter_icons:
-  android: true
-  ios: true
-  image_path: Spandan_logo.jpg
-  remove_alpha_ios: true
-  adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: Spandan_logo.jpg
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

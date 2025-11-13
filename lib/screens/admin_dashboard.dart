@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'patient_detail_screen.dart';
 import 'donations_screen.dart';
 import 'patients_list_screen.dart';
 import 'add_patient_screen.dart';
 import 'staff_list_screen.dart';
 import 'login_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AdminDashboard extends StatelessWidget {
   const AdminDashboard({super.key});
@@ -12,6 +12,8 @@ class AdminDashboard extends StatelessWidget {
   static const String routeName = '/admin';
 
   void _logout(BuildContext context) {
+    SharedPreferences.getInstance().then((p) => p.remove('logged_in_role'));
+    SharedPreferences.getInstance().then((p) => p.remove('logged_in_username'));
     Navigator.pushNamedAndRemoveUntil(
       context,
       LoginScreen.routeName,
@@ -38,28 +40,32 @@ class AdminDashboard extends StatelessWidget {
           _AdminCard(
             title: 'Patients',
             icon: Icons.people,
-            onTap: () => Navigator.pushNamed(context, PatientsListScreen.routeName),
+            onTap: () =>
+                Navigator.pushNamed(context, PatientsListScreen.routeName),
             subtitle: 'View list and open records',
           ),
           const SizedBox(height: 12),
           _AdminCard(
             title: 'New Admission',
             icon: Icons.person_add_alt_1,
-            onTap: () => Navigator.pushNamed(context, AddPatientScreen.routeName),
+            onTap: () =>
+                Navigator.pushNamed(context, AddPatientScreen.routeName),
             subtitle: 'Register new patient',
           ),
           const SizedBox(height: 12),
           _AdminCard(
             title: 'Staff Management',
             icon: Icons.medical_services,
-            onTap: () => Navigator.pushNamed(context, StaffListScreen.routeName),
+            onTap: () =>
+                Navigator.pushNamed(context, StaffListScreen.routeName),
             subtitle: 'View and manage staff members',
           ),
           const SizedBox(height: 12),
           _AdminCard(
             title: 'Donations',
             icon: Icons.volunteer_activism,
-            onTap: () => Navigator.pushNamed(context, DonationsScreen.routeName),
+            onTap: () =>
+                Navigator.pushNamed(context, DonationsScreen.routeName),
             subtitle: 'Post & manage donations',
           ),
         ],
@@ -94,5 +100,3 @@ class _AdminCard extends StatelessWidget {
     );
   }
 }
-
-

@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import '../models/donation.dart';
+// No extra fonts needed; we render "Rs." for currency.
 
 class DonationReceiptPreviewArgs {
   const DonationReceiptPreviewArgs({required this.donation});
@@ -33,6 +34,13 @@ class DonationReceiptPreviewScreen extends StatelessWidget {
 
 Future<Uint8List> _buildPdf(PdfPageFormat format, Donation d) async {
   final pdf = pw.Document();
+  // Load logo from assets if available
+  pw.ImageProvider? logo;
+  try {
+    logo = await imageFromAssetBundle('Spandan_logo.jpg');
+  } catch (_) {
+    // ignore if not found
+  }
 
   pdf.addPage(
     pw.Page(
@@ -43,19 +51,31 @@ Future<Uint8List> _buildPdf(PdfPageFormat format, Donation d) async {
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Text('Spandan Care', style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold)),
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.center,
+                children: [
+                  if (logo != null)
+                    pw.Container(
+                      width: 42,
+                      height: 42,
+                      margin: const pw.EdgeInsets.only(right: 10),
+                      child: pw.Image(logo),
+                    ),
+                  pw.Text('Spandan Care Centre', style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold)),
+                ],
+              ),
               pw.SizedBox(height: 4),
               pw.Text('Donation Receipt', style: pw.TextStyle(fontSize: 16)),
               pw.SizedBox(height: 10),
               pw.Divider(),
-              _pdfRow('Receipt No.', d.id ?? '—'),
+              _pdfRow('Receipt No.', _formatReceiptNo(d)),
               _pdfRow('Date', _fmtDate(d.date)),
               pw.SizedBox(height: 8),
               _pdfRow('Donor Name', d.donorName),
               _pdfRow('Address', d.address),
               _pdfRow('Mobile', d.mobileNumber),
               pw.SizedBox(height: 8),
-              _pdfRow('Amount', '₹${d.amount}'),
+              _pdfRow('Amount', 'Rs. ${d.amount}'),
               _pdfRow('Payment Mode', d.paymentMode),
               if (d.chequeNumber != null && d.chequeNumber!.isNotEmpty)
                 _pdfRow('Cheque No.', d.chequeNumber!),
@@ -105,6 +125,12 @@ pw.Widget _pdfRow(String label, String value) {
 
 String _fmtDate(DateTime d) {
   return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+}
+
+String _formatReceiptNo(Donation d) {
+  final ymd = '${d.date.year}${d.date.month.toString().padLeft(2, '0')}${d.date.day.toString().padLeft(2, '0')}';
+  final tail = ((d.id ?? '').hashCode.abs() % 100000).toString().padLeft(5, '0');
+  return 'R$ymd$tail';
 }
 
 

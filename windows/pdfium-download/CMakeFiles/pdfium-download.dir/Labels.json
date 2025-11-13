@@ -1,0 +1,46 @@
+{
+	"sources" : 
+	[
+		{
+			"file" : "D:/New folder (2)/windows/pdfium-download/CMakeFiles/pdfium-download"
+		},
+		{
+			"file" : "D:/New folder (2)/windows/pdfium-download/CMakeFiles/9c7d54353b010c448007f791a27f3fce/pdfium-download.rule"
+		},
+		{
+			"file" : "D:/New folder (2)/windows/pdfium-download/CMakeFiles/21e734168c573b6f60c6d719c14efb2f/pdfium-download-complete.rule"
+		},
+		{
+			"file" : "D:/New folder (2)/windows/pdfium-download/CMakeFiles/4cd15fa22020a6097781d341ab8d7cc6/pdfium-download-build.rule"
+		},
+		{
+			"file" : "D:/New folder (2)/windows/pdfium-download/CMakeFiles/4cd15fa22020a6097781d341ab8d7cc6/pdfium-download-configure.rule"
+		},
+		{
+			"file" : "D:/New folder (2)/windows/pdfium-download/CMakeFiles/4cd15fa22020a6097781d341ab8d7cc6/pdfium-download-download.rule"
+		},
+		{
+			"file" : "D:/New folder (2)/windows/pdfium-download/CMakeFiles/4cd15fa22020a6097781d341ab8d7cc6/pdfium-download-install.rule"
+		},
+		{
+			"file" : "D:/New folder (2)/windows/pdfium-download/CMakeFiles/4cd15fa22020a6097781d341ab8d7cc6/pdfium-download-mkdir.rule"
+		},
+		{
+			"file" : "D:/New folder (2)/windows/pdfium-download/CMakeFiles/4cd15fa22020a6097781d341ab8d7cc6/pdfium-download-patch.rule"
+		},
+		{
+			"file" : "D:/New folder (2)/windows/pdfium-download/CMakeFiles/4cd15fa22020a6097781d341ab8d7cc6/pdfium-download-test.rule"
+		},
+		{
+			"file" : "D:/New folder (2)/windows/pdfium-download/CMakeFiles/4cd15fa22020a6097781d341ab8d7cc6/pdfium-download-update.rule"
+		}
+	],
+	"target" : 
+	{
+		"labels" : 
+		[
+			"pdfium-download"
+		],
+		"name" : "pdfium-download"
+	}
+}
