@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'login_screen.dart';
 import 'patients_list_screen.dart';
 import 'change_password_screen.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class StaffDashboard extends StatelessWidget {
   const StaffDashboard({super.key});
@@ -10,8 +9,6 @@ class StaffDashboard extends StatelessWidget {
   static const String routeName = '/staff';
 
   void _logout(BuildContext context) {
-    SharedPreferences.getInstance().then((p) => p.remove('logged_in_role'));
-    SharedPreferences.getInstance().then((p) => p.remove('logged_in_username'));
     Navigator.pushNamedAndRemoveUntil(
       context,
       LoginScreen.routeName,

@@ -1,3 +1,0 @@
-D:/New folder (2)/windows/pdfium-download/CMakeFiles/pdfium-download.dir
-D:/New folder (2)/windows/pdfium-download/CMakeFiles/ALL_BUILD.dir
-D:/New folder (2)/windows/pdfium-download/CMakeFiles/ZERO_CHECK.dir

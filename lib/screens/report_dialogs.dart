@@ -22,7 +22,7 @@ class ReportDetailsDialog extends StatelessWidget {
     final screenWidth = MediaQuery.of(context).size.width;
     final screenHeight = MediaQuery.of(context).size.height;
     final isMobile = screenWidth < 600;
-
+    
     return Dialog(
       child: Container(
         width: isMobile ? screenWidth * 0.95 : screenWidth * 0.7,
@@ -34,36 +34,27 @@ class ReportDetailsDialog extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Report Details',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                ),
-                Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Send to Family via WhatsApp',
-                      onPressed: () async {
-                        final attachments = report.attachments ?? [];
-                        final urls = attachments
-                            .map((a) => a.fileUrl)
-                            .take(10)
-                            .join('\n');
-                        final msg =
-                            'Report: ${report.title}\nType: ${report.reportType}\nDate: ${report.dateGenerated.day}/${report.dateGenerated.month}/${report.dateGenerated.year}\n${urls.isEmpty ? '' : '\nAttachments:\n$urls'}';
-                        await WhatsAppSender.sendMessageToFamily(
-                          context: context,
-                          patientId: report.patientId,
-                          message: msg,
-                        );
-                      },
-                      icon: Icon(Icons.send, color: Colors.green),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
+                const Text('Report Details', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                Row(children: [
+                  IconButton(
+                    tooltip: 'Send to Family via WhatsApp',
+                    onPressed: () async {
+                      final attachments = report.attachments ?? [];
+                      final urls = attachments.map((a) => a.fileUrl).take(10).join('\n');
+                      final msg = 'Report: ${report.title}\nType: ${report.reportType}\nDate: ${report.dateGenerated.day}/${report.dateGenerated.month}/${report.dateGenerated.year}\n${urls.isEmpty ? '' : '\nAttachments:\n$urls'}';
+                      await WhatsAppSender.sendMessageToFamily(
+                        context: context,
+                        patientId: report.patientId,
+                        message: msg,
+                      );
+                    },
+                    icon: Icon(Icons.send, color: Colors.green),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                ]),
               ],
             ),
             const Divider(),
@@ -72,237 +63,116 @@ class ReportDetailsDialog extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Title: ${report.title}',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
+                    Text('Title: ${report.title}', style: const TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
                     Text('Type: ${report.reportType}'),
                     const SizedBox(height: 8),
-                    Text(
-                      'Date Generated: ${report.dateGenerated.day}/${report.dateGenerated.month}/${report.dateGenerated.year}',
-                    ),
+                    Text('Date Generated: ${report.dateGenerated.day}/${report.dateGenerated.month}/${report.dateGenerated.year}'),
                     const SizedBox(height: 16),
-                    const Text(
-                      'Content:',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
+                    const Text('Content:', style: TextStyle(fontWeight: FontWeight.bold)),
                     Text(report.content),
                     if (report.observations != null) ...[
                       const SizedBox(height: 16),
-                      const Text(
-                        'Observations:',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
+                      const Text('Observations:', style: TextStyle(fontWeight: FontWeight.bold)),
                       Text(report.observations!),
                     ],
                     if (report.recommendations != null) ...[
                       const SizedBox(height: 16),
-                      const Text(
-                        'Recommendations:',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
+                      const Text('Recommendations:', style: TextStyle(fontWeight: FontWeight.bold)),
                       Text(report.recommendations!),
                     ],
                     if (report.labValues?.isNotEmpty == true) ...[
                       const SizedBox(height: 16),
-                      const Text(
-                        'Lab Values:',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      ...report.labValues!.entries.map(
-                        (entry) => Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(entry.key),
-                                Text(entry.value.toString()),
-                              ],
-                            ),
+                      const Text('Lab Values:', style: TextStyle(fontWeight: FontWeight.bold)),
+                      ...report.labValues!.entries.map((entry) => Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(entry.key),
+                              Text(entry.value.toString()),
+                            ],
                           ),
                         ),
-                      ),
+                      )),
                     ],
                     if (report.attachments?.isNotEmpty == true) ...[
                       const SizedBox(height: 16),
-                      const Text(
-                        'Attachments:',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
+                      const Text('Attachments:', style: TextStyle(fontWeight: FontWeight.bold)),
                       ...report.attachments!.asMap().entries.map((entry) {
                         final idx = entry.key;
                         final attachment = entry.value;
                         return Card(
-                          child: ListTile(
-                            leading: Icon(_getFileIcon(attachment.fileType)),
-                            title: Text(
-                              attachment.fileName,
-                              softWrap: true,
-                              maxLines: 2,
-                            ),
-                            subtitle: Text(
-                              '${attachment.fileType.toUpperCase()} • ${_formatFileSize(attachment.fileSize)}',
-                              softWrap: true,
-                            ),
+                        child: ListTile(
+                          leading: Icon(_getFileIcon(attachment.fileType)),
+                          title: Text(attachment.fileName),
+                          subtitle: Text('${attachment.fileType.toUpperCase()} • ${_formatFileSize(attachment.fileSize)}'),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
                                   icon: const Icon(Icons.open_in_new),
-                                  onPressed: () => _downloadFile(
-                                    attachment.fileUrl,
-                                    attachment.fileName,
-                                  ),
+                            onPressed: () => _downloadFile(attachment.fileUrl, attachment.fileName),
                                 ),
                                 IconButton(
                                   tooltip: 'Send via WhatsApp',
                                   icon: const Icon(Icons.share),
                                   onPressed: () async {
-                                    final snap = await FirebaseFirestore
-                                        .instance
-                                        .collection('patients')
-                                        .doc(report.patientId)
-                                        .get();
-                                    final patient = Patient.fromMap(
-                                      snap.id,
-                                      snap.data() ?? {},
-                                    );
-                                    final to =
-                                        patient.familyMobile ??
-                                        patient.telephoneNo;
+                                    final snap = await FirebaseFirestore.instance.collection('patients').doc(report.patientId).get();
+                                    final patient = Patient.fromMap(snap.id, snap.data() ?? {});
+                                    final to = patient.familyMobile ?? patient.telephoneNo;
                                     if ((to ?? '').isEmpty) return;
-                                    final isDoc = [
-                                      'pdf',
-                                      'doc',
-                                      'docx',
-                                    ].contains(attachment.fileType);
+                                    final isDoc = ['pdf','doc','docx'].contains(attachment.fileType);
                                     try {
                                       if (isDoc) {
-                                        await WhatsAppService.sendDocument(
-                                          to: to,
-                                          link: attachment.fileUrl,
-                                          filename: attachment.fileName,
-                                          caption: report.title,
-                                        );
+                                        await WhatsAppService.sendDocument(to: to!, link: attachment.fileUrl, filename: attachment.fileName, caption: report.title);
                                       } else {
-                                        await WhatsAppService.sendImage(
-                                          to: to,
-                                          link: attachment.fileUrl,
-                                          caption: report.title,
-                                        );
+                                        await WhatsAppService.sendImage(to: to!, link: attachment.fileUrl, caption: report.title);
                                       }
-                                      if (context.mounted)
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          const SnackBar(
-                                            content: Text('Sent via WhatsApp'),
-                                          ),
-                                        );
+                                      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sent via WhatsApp')));
                                     } catch (e) {
-                                      if (context.mounted)
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              'WhatsApp send failed: $e',
-                                            ),
-                                          ),
-                                        );
+                                      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('WhatsApp send failed: $e')));
                                     }
                                   },
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.edit),
                                   onPressed: () async {
-                                    final nameCtrl = TextEditingController(
-                                      text: attachment.fileName,
+                                    final nameCtrl = TextEditingController(text: attachment.fileName);
+                                    final descCtrl = TextEditingController(text: attachment.description ?? '');
+                                    final result = await showDialog<Map<String, String>>(
+                                      context: context,
+                                      builder: (ctx) => AlertDialog(
+                                        title: const Text('Edit Attachment'),
+                                        content: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'File name')),
+                                            TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'Description (optional)')),
+                                          ],
+                                        ),
+                                        actions: [
+                                          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                                          ElevatedButton(onPressed: () => Navigator.pop(ctx, { 'name': nameCtrl.text.trim(), 'desc': descCtrl.text.trim() }), child: const Text('Save')),
+                                        ],
+                                      ),
                                     );
-                                    final descCtrl = TextEditingController(
-                                      text: attachment.description ?? '',
-                                    );
-                                    final result =
-                                        await showDialog<Map<String, String>>(
-                                          context: context,
-                                          builder: (ctx) => AlertDialog(
-                                            title: const Text(
-                                              'Edit Attachment',
-                                            ),
-                                            content: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                TextField(
-                                                  controller: nameCtrl,
-                                                  decoration:
-                                                      const InputDecoration(
-                                                        labelText: 'File name',
-                                                      ),
-                                                ),
-                                                TextField(
-                                                  controller: descCtrl,
-                                                  decoration: const InputDecoration(
-                                                    labelText:
-                                                        'Description (optional)',
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                            actions: [
-                                              TextButton(
-                                                onPressed: () =>
-                                                    Navigator.pop(ctx),
-                                                child: const Text('Cancel'),
-                                              ),
-                                              ElevatedButton(
-                                                onPressed: () =>
-                                                    Navigator.pop(ctx, {
-                                                      'name': nameCtrl.text
-                                                          .trim(),
-                                                      'desc': descCtrl.text
-                                                          .trim(),
-                                                    }),
-                                                child: const Text('Save'),
-                                              ),
-                                            ],
-                                          ),
-                                        );
-                                    if (result != null &&
-                                        (result['name']?.isNotEmpty ?? false)) {
-                                      final updated =
-                                          List<ReportAttachment>.from(
-                                            report.attachments!,
-                                          );
+                                    if (result != null && (result['name']?.isNotEmpty ?? false)) {
+                                      final updated = List<ReportAttachment>.from(report.attachments!);
                                       updated[idx] = ReportAttachment(
                                         fileName: result['name']!,
                                         fileUrl: attachment.fileUrl,
                                         fileType: attachment.fileType,
                                         uploadedAt: attachment.uploadedAt,
                                         fileSize: attachment.fileSize,
-                                        description:
-                                            (result['desc']?.isEmpty ?? true)
-                                            ? null
-                                            : result['desc'],
-                                        cloudinaryPublicId:
-                                            attachment.cloudinaryPublicId,
+                                        description: (result['desc']?.isEmpty ?? true) ? null : result['desc'],
+                                        cloudinaryPublicId: attachment.cloudinaryPublicId,
                                       );
-                                      await FirebaseFirestore.instance
-                                          .collection('reports')
-                                          .doc(report.reportId)
-                                          .update({
-                                            'attachments': updated
-                                                .map((a) => a.toMap())
-                                                .toList(),
-                                          });
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text('Attachment updated'),
-                                        ),
-                                      );
+                                      await FirebaseFirestore.instance.collection('reports').doc(report.reportId).update({
+                                        'attachments': updated.map((a) => a.toMap()).toList(),
+                                      });
+                                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Attachment updated')));
                                     }
                                   },
                                 ),
@@ -310,30 +180,16 @@ class ReportDetailsDialog extends StatelessWidget {
                                   icon: const Icon(Icons.delete),
                                   onPressed: () async {
                                     try {
-                                      if ((attachment.cloudinaryPublicId ?? '')
-                                          .isNotEmpty) {
-                                        await CloudinaryDeletion.deleteByPublicId(
-                                          attachment.cloudinaryPublicId!,
-                                        );
+                                      if ((attachment.cloudinaryPublicId ?? '').isNotEmpty) {
+                                        await CloudinaryDeletion.deleteByPublicId(attachment.cloudinaryPublicId!);
                                       }
                                     } catch (_) {}
-                                    final updated = List<ReportAttachment>.from(
-                                      report.attachments!,
-                                    );
+                                    final updated = List<ReportAttachment>.from(report.attachments!);
                                     updated.removeAt(idx);
-                                    await FirebaseFirestore.instance
-                                        .collection('reports')
-                                        .doc(report.reportId)
-                                        .update({
-                                          'attachments': updated
-                                              .map((a) => a.toMap())
-                                              .toList(),
-                                        });
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Attachment deleted'),
-                                      ),
-                                    );
+                                    await FirebaseFirestore.instance.collection('reports').doc(report.reportId).update({
+                                      'attachments': updated.map((a) => a.toMap()).toList(),
+                                    });
+                                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Attachment deleted')));
                                   },
                                 ),
                               ],
@@ -372,13 +228,10 @@ class ReportDetailsDialog extends StatelessWidget {
 
   void _downloadFile(String url, String fileName) async {
     try {
-      final uri = Uri.parse(url);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        await OpenFile.open(url); // best-effort fallback
-      }
-    } catch (e) {}
+      await OpenFile.open(url);
+    } catch (e) {
+      // Handle error
+    }
   }
 }
 
@@ -412,14 +265,8 @@ class _AddReportDialogState extends State<AddReportDialog> {
     'Other',
   ];
 
-  bool get _hasPdf => _attachments.any(
-    (att) =>
-        att.fileType == 'pdf' ||
-        att.fileType == 'doc' ||
-        att.fileType == 'docx',
-  );
-  int get _imageCount =>
-      _attachments.where((att) => att.fileType == 'image').length;
+  bool get _hasPdf => _attachments.any((att) => att.fileType == 'pdf' || att.fileType == 'doc' || att.fileType == 'docx');
+  int get _imageCount => _attachments.where((att) => att.fileType == 'image').length;
 
   CollectionReference<Map<String, Object?>> get _reports =>
       FirebaseFirestore.instance.collection('reports');
@@ -429,7 +276,7 @@ class _AddReportDialogState extends State<AddReportDialog> {
     final screenWidth = MediaQuery.of(context).size.width;
     final screenHeight = MediaQuery.of(context).size.height;
     final isMobile = screenWidth < 600;
-
+    
     return Dialog(
       child: Container(
         width: isMobile ? screenWidth * 0.95 : screenWidth * 0.7,
@@ -440,10 +287,7 @@ class _AddReportDialogState extends State<AddReportDialog> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Add Report',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                ),
+                const Text('Add Report', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
                   icon: const Icon(Icons.close),
@@ -458,35 +302,23 @@ class _AddReportDialogState extends State<AddReportDialog> {
                   child: Column(
                     children: [
                       DropdownButtonFormField<String>(
-                        initialValue: _reportType,
-                        decoration: const InputDecoration(
-                          labelText: 'Report Type',
-                        ),
-                        items: _reportTypes
-                            .map(
-                              (type) => DropdownMenuItem(
-                                value: type,
-                                child: Text(type),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) =>
-                            setState(() => _reportType = value!),
+                        value: _reportType,
+                        decoration: const InputDecoration(labelText: 'Report Type'),
+                        items: _reportTypes.map((type) => DropdownMenuItem(
+                          value: type,
+                          child: Text(type),
+                        )).toList(),
+                        onChanged: (value) => setState(() => _reportType = value!),
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _doctorId,
-                        decoration: const InputDecoration(
-                          labelText: 'Doctor Name',
-                        ),
-                        validator: (value) =>
-                            value?.isEmpty == true ? 'Required' : null,
+                        decoration: const InputDecoration(labelText: 'Doctor Name'),
+                        validator: (value) => value?.isEmpty == true ? 'Required' : null,
                       ),
                       const SizedBox(height: 16),
                       ListTile(
-                        title: Text(
-                          'Date Generated: ${_dateGenerated.day}/${_dateGenerated.month}/${_dateGenerated.year}',
-                        ),
+                        title: Text('Date Generated: ${_dateGenerated.day}/${_dateGenerated.month}/${_dateGenerated.year}'),
                         trailing: const Icon(Icons.calendar_today),
                         onTap: () async {
                           final date = await showDatePicker(
@@ -512,20 +344,14 @@ class _AddReportDialogState extends State<AddReportDialog> {
                           children: [
                             const Text(
                               'Upload Documents',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              _hasPdf
-                                  ? 'PDF/DOC uploaded. No images allowed.'
-                                  : 'Maximum 5 images allowed (5MB each)',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey[700],
-                              ),
+                              _hasPdf 
+                                ? 'PDF/DOC uploaded. No images allowed.'
+                                : 'Maximum 5 images allowed (5MB each)',
+                              style: TextStyle(fontSize: 12, color: Colors.grey[700]),
                               textAlign: TextAlign.center,
                             ),
                           ],
@@ -538,42 +364,23 @@ class _AddReportDialogState extends State<AddReportDialog> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'Files:',
-                                style: TextStyle(fontWeight: FontWeight.bold),
-                              ),
+                              const Text('Files:', style: TextStyle(fontWeight: FontWeight.bold)),
                               if (_hasPdf)
-                                Text(
-                                  'PDF: 1/1',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.blue[700],
-                                  ),
-                                )
+                                Text('PDF: 1/1', style: TextStyle(fontSize: 12, color: Colors.blue[700]))
                               else
-                                Text(
-                                  'Images: $_imageCount/5',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.blue[700],
-                                  ),
-                                ),
+                                Text('Images: $_imageCount/5', style: TextStyle(fontSize: 12, color: Colors.blue[700])),
                             ],
                           ),
                           Row(
                             children: [
                               if (!_hasPdf) ...[
                                 IconButton(
-                                  onPressed: _imageCount >= 5
-                                      ? null
-                                      : _pickImage,
+                                  onPressed: _imageCount >= 5 ? null : _pickImage,
                                   icon: const Icon(Icons.image),
                                   tooltip: 'Pick Image (max 5, 5MB each)',
                                 ),
                                 IconButton(
-                                  onPressed: _imageCount >= 5
-                                      ? null
-                                      : _captureImage,
+                                  onPressed: _imageCount >= 5 ? null : _captureImage,
                                   icon: const Icon(Icons.camera_alt),
                                   tooltip: 'Capture Image (Camera)',
                                 ),
@@ -593,15 +400,11 @@ class _AddReportDialogState extends State<AddReportDialog> {
                         ..._attachments.asMap().entries.map((entry) {
                           final attachment = entry.value;
                           return Card(
-                            key: ValueKey(
-                              '${attachment.fileName}_${entry.key}',
-                            ),
+                            key: ValueKey('${attachment.fileName}_${entry.key}'),
                             child: ListTile(
                               leading: Icon(_getFileIcon(attachment.fileType)),
                               title: Text(attachment.fileName),
-                              subtitle: Text(
-                                '${attachment.fileType.toUpperCase()} • ${_formatFileSize(attachment.fileSize)}',
-                              ),
+                              subtitle: Text('${attachment.fileType.toUpperCase()} • ${_formatFileSize(attachment.fileSize)}'),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -610,89 +413,42 @@ class _AddReportDialogState extends State<AddReportDialog> {
                                     onPressed: () async {
                                       final uri = Uri.parse(attachment.fileUrl);
                                       if (await canLaunchUrl(uri)) {
-                                        await launchUrl(
-                                          uri,
-                                          mode: LaunchMode.externalApplication,
-                                        );
+                                        await launchUrl(uri, mode: LaunchMode.externalApplication);
                                       }
                                     },
                                   ),
                                   IconButton(
                                     icon: const Icon(Icons.edit),
                                     onPressed: () async {
-                                      final controller = TextEditingController(
-                                        text: attachment.fileName,
+                                      final controller = TextEditingController(text: attachment.fileName);
+                                      final descController = TextEditingController(text: attachment.description ?? '');
+                                      final result = await showDialog<Map<String, String>>(
+                                        context: context,
+                                        builder: (ctx) => AlertDialog(
+                                          title: const Text('Edit Attachment'),
+                                          content: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              TextField(controller: controller, decoration: const InputDecoration(labelText: 'File name')), 
+                                              TextField(controller: descController, decoration: const InputDecoration(labelText: 'Description (optional)')),
+                                            ],
+                                          ),
+                                          actions: [
+                                            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                                            ElevatedButton(onPressed: () => Navigator.pop(ctx, { 'name': controller.text.trim(), 'desc': descController.text.trim() }), child: const Text('Save')),
+                                          ],
+                                        ),
                                       );
-                                      final descController =
-                                          TextEditingController(
-                                            text: attachment.description ?? '',
-                                          );
-                                      final result =
-                                          await showDialog<Map<String, String>>(
-                                            context: context,
-                                            builder: (ctx) => AlertDialog(
-                                              title: const Text(
-                                                'Edit Attachment',
-                                              ),
-                                              content: Column(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  TextField(
-                                                    controller: controller,
-                                                    decoration:
-                                                        const InputDecoration(
-                                                          labelText:
-                                                              'File name',
-                                                        ),
-                                                  ),
-                                                  TextField(
-                                                    controller: descController,
-                                                    decoration:
-                                                        const InputDecoration(
-                                                          labelText:
-                                                              'Description (optional)',
-                                                        ),
-                                                  ),
-                                                ],
-                                              ),
-                                              actions: [
-                                                TextButton(
-                                                  onPressed: () =>
-                                                      Navigator.pop(ctx),
-                                                  child: const Text('Cancel'),
-                                                ),
-                                                ElevatedButton(
-                                                  onPressed: () =>
-                                                      Navigator.pop(ctx, {
-                                                        'name': controller.text
-                                                            .trim(),
-                                                        'desc': descController
-                                                            .text
-                                                            .trim(),
-                                                      }),
-                                                  child: const Text('Save'),
-                                                ),
-                                              ],
-                                            ),
-                                          );
-                                      if (result != null &&
-                                          result['name'] != null &&
-                                          result['name']!.isNotEmpty) {
+                                      if (result != null && result['name'] != null && result['name']!.isNotEmpty) {
                                         setState(() {
-                                          _attachments[entry
-                                              .key] = ReportAttachment(
+                                          _attachments[entry.key] = ReportAttachment(
                                             fileName: result['name']!,
                                             fileUrl: attachment.fileUrl,
                                             fileType: attachment.fileType,
                                             uploadedAt: attachment.uploadedAt,
                                             fileSize: attachment.fileSize,
-                                            description:
-                                                (result['desc']?.isEmpty ??
-                                                    true)
-                                                ? null
-                                                : result['desc'],
-                                            cloudinaryPublicId:
-                                                attachment.cloudinaryPublicId,
+                                            description: (result['desc']?.isEmpty ?? true) ? null : result['desc'],
+                                            cloudinaryPublicId: attachment.cloudinaryPublicId,
                                           );
                                         });
                                       }
@@ -701,61 +457,43 @@ class _AddReportDialogState extends State<AddReportDialog> {
                                   IconButton(
                                     onPressed: () async {
                                       try {
-                                        if ((attachment.cloudinaryPublicId ??
-                                                '')
-                                            .isNotEmpty) {
-                                          await CloudinaryDeletion.deleteByPublicId(
-                                            attachment.cloudinaryPublicId!,
-                                          );
+                                        if ((attachment.cloudinaryPublicId ?? '').isNotEmpty) {
+                                          await CloudinaryDeletion.deleteByPublicId(attachment.cloudinaryPublicId!);
                                         }
                                       } catch (_) {}
-                                      setState(() {
-                                        _attachments.removeAt(entry.key);
-                                      });
-                                    },
-                                    icon: const Icon(Icons.delete),
+                                  setState(() {
+                                    _attachments.removeAt(entry.key);
+                                  });
+                                },
+                                icon: const Icon(Icons.delete),
                                   ),
                                 ],
                               ),
                             ),
                           );
                         }),
-                      if (_isUploading) ...[
-                        const SizedBox(height: 12),
-                        LinearProgressIndicator(value: _uploadProgress),
-                        const SizedBox(height: 4),
-                        Text(
-                          _uploadProgress == null
-                              ? 'Uploading...'
-                              : 'Uploading ${(100 * (_uploadProgress ?? 0)).toStringAsFixed(0)}%',
-                          style: TextStyle(
-                            color: Colors.grey[700],
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
+                    if (_isUploading) ...[
+                      const SizedBox(height: 12),
+                      LinearProgressIndicator(value: _uploadProgress),
+                      const SizedBox(height: 4),
+                      Text(
+                        _uploadProgress == null
+                            ? 'Uploading...'
+                            : 'Uploading ${(100 * (_uploadProgress ?? 0)).toStringAsFixed(0)}%',
+                        style: TextStyle(color: Colors.grey[700], fontSize: 12),
+                      ),
+                    ],
                       if (_attachments.isEmpty) ...[
                         const SizedBox(height: 40),
                         Center(
                           child: Column(
                             children: [
-                              Icon(
-                                Icons.upload_file,
-                                size: 64,
-                                color: Colors.grey[400],
-                              ),
+                              Icon(Icons.upload_file, size: 64, color: Colors.grey[400]),
                               const SizedBox(height: 16),
-                              Text(
-                                'No files uploaded',
-                                style: TextStyle(color: Colors.grey[600]),
-                              ),
+                              Text('No files uploaded', style: TextStyle(color: Colors.grey[600])),
                               const SizedBox(height: 8),
-                              Text(
-                                'Upload 1 PDF (10MB) or up to 5 images (5MB each)',
-                                style: TextStyle(
-                                  color: Colors.grey[500],
-                                  fontSize: 12,
-                                ),
+                              Text('Upload 1 PDF (10MB) or up to 5 images (5MB each)', 
+                                style: TextStyle(color: Colors.grey[500], fontSize: 12),
                                 textAlign: TextAlign.center,
                               ),
                             ],
@@ -772,17 +510,13 @@ class _AddReportDialogState extends State<AddReportDialog> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 TextButton(
-                  onPressed: _isLoading
-                      ? null
-                      : () => Navigator.of(context).pop(),
+                  onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
                   child: const Text('Cancel'),
                 ),
                 const SizedBox(width: 8),
                 ElevatedButton(
                   onPressed: _isLoading ? null : _saveReport,
-                  child: _isLoading
-                      ? const CircularProgressIndicator()
-                      : const Text('Save'),
+                  child: _isLoading ? const CircularProgressIndicator() : const Text('Save'),
                 ),
               ],
             ),
@@ -804,9 +538,7 @@ class _AddReportDialogState extends State<AddReportDialog> {
     // Check if images are already uploaded
     if (_imageCount > 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Cannot upload PDF when images are present'),
-        ),
+        const SnackBar(content: Text('Cannot upload PDF when images are present')),
       );
       return;
     }
@@ -822,15 +554,9 @@ class _AddReportDialogState extends State<AddReportDialog> {
         final fileName = RobustFilePicker.getFileName(file);
 
         // Validate file type
-        if (!RobustFilePicker.isValidFileType(fileName, [
-          'pdf',
-          'doc',
-          'docx',
-        ])) {
+        if (!RobustFilePicker.isValidFileType(fileName, ['pdf', 'doc', 'docx'])) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Please select a PDF, DOC, or DOCX file'),
-            ),
+            const SnackBar(content: Text('Please select a PDF, DOC, or DOCX file')),
           );
           return;
         }
@@ -850,9 +576,9 @@ class _AddReportDialogState extends State<AddReportDialog> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error picking file: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error picking file: $e')),
+        );
       }
     }
   }
@@ -861,18 +587,16 @@ class _AddReportDialogState extends State<AddReportDialog> {
     // Check if PDF already exists
     if (_hasPdf) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Cannot upload images when PDF is present'),
-        ),
+        const SnackBar(content: Text('Cannot upload images when PDF is present')),
       );
       return;
     }
 
     // Check image count limit
     if (_imageCount >= 5) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Maximum 5 images allowed')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Maximum 5 images allowed')),
+      );
       return;
     }
 
@@ -883,16 +607,9 @@ class _AddReportDialogState extends State<AddReportDialog> {
         final fileName = RobustFilePicker.getFileName(image);
 
         // Validate file type
-        if (!RobustFilePicker.isValidFileType(fileName, [
-          'jpg',
-          'jpeg',
-          'png',
-          'gif',
-        ])) {
+        if (!RobustFilePicker.isValidFileType(fileName, ['jpg', 'jpeg', 'png', 'gif'])) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Please select a JPG, PNG, or GIF image'),
-            ),
+            const SnackBar(content: Text('Please select a JPG, PNG, or GIF image')),
           );
           return;
         }
@@ -912,9 +629,9 @@ class _AddReportDialogState extends State<AddReportDialog> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error picking image: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error picking image: $e')),
+        );
       }
     }
   }
@@ -922,33 +639,23 @@ class _AddReportDialogState extends State<AddReportDialog> {
   void _captureImage() async {
     if (_hasPdf) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Cannot upload images when PDF is present'),
-        ),
+        const SnackBar(content: Text('Cannot upload images when PDF is present')),
       );
       return;
     }
     if (_imageCount >= 5) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Maximum 5 images allowed')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Maximum 5 images allowed')),
+      );
       return;
     }
     try {
       final picker = ImagePicker();
-      final XFile? photo = await picker.pickImage(
-        source: ImageSource.camera,
-        imageQuality: 85,
-      );
+      final XFile? photo = await picker.pickImage(source: ImageSource.camera, imageQuality: 85);
       if (photo != null) {
         final bytes = await photo.readAsBytes();
         final fileName = photo.name;
-        if (!RobustFilePicker.isValidFileType(fileName, [
-          'jpg',
-          'jpeg',
-          'png',
-          'gif',
-        ])) {
+        if (!RobustFilePicker.isValidFileType(fileName, ['jpg', 'jpeg', 'png', 'gif'])) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Please capture JPG, PNG, or GIF')),
           );
@@ -964,9 +671,9 @@ class _AddReportDialogState extends State<AddReportDialog> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error capturing image: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error capturing image: $e')),
+        );
       }
     }
   }
@@ -991,20 +698,12 @@ class _AddReportDialogState extends State<AddReportDialog> {
     }
   }
 
-  Future<void> _uploadFile(
-    File file,
-    String fileName, {
-    bool retried = false,
-  }) async {
+  Future<void> _uploadFile(File file, String fileName, {bool retried = false}) async {
     try {
-      setState(() {
-        _isUploading = true;
-        _uploadProgress = null;
-      });
+      setState(() { _isUploading = true; _uploadProgress = null; });
       // Check file size (10MB limit)
       final fileSize = await file.length();
-      if (fileSize > 10 * 1024 * 1024) {
-        // 10MB in bytes
+      if (fileSize > 10 * 1024 * 1024) { // 10MB in bytes
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('File size must be less than 10MB')),
         );
@@ -1013,21 +712,9 @@ class _AddReportDialogState extends State<AddReportDialog> {
 
       // Validate file type
       final fileExtension = fileName.toLowerCase().split('.').last;
-      if (![
-        'pdf',
-        'doc',
-        'docx',
-        'jpg',
-        'jpeg',
-        'png',
-        'gif',
-      ].contains(fileExtension)) {
+      if (!['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'gif'].contains(fileExtension)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Only PDF, DOC, DOCX, JPG, PNG, GIF files are allowed',
-            ),
-          ),
+          const SnackBar(content: Text('Only PDF, DOC, DOCX, JPG, PNG, GIF files are allowed')),
         );
         return;
       }
@@ -1042,18 +729,14 @@ class _AddReportDialogState extends State<AddReportDialog> {
       final downloadUrl = result.secureUrl;
 
       setState(() {
-        _attachments.add(
-          ReportAttachment(
-            fileName: fileName,
-            fileUrl: downloadUrl,
-            fileType: ['pdf', 'doc', 'docx'].contains(fileExtension)
-                ? fileExtension
-                : 'image',
-            uploadedAt: DateTime.now(),
-            fileSize: fileSize,
-            cloudinaryPublicId: result.publicId,
-          ),
-        );
+        _attachments.add(ReportAttachment(
+          fileName: fileName,
+          fileUrl: downloadUrl,
+          fileType: ['pdf', 'doc', 'docx'].contains(fileExtension) ? fileExtension : 'image',
+          uploadedAt: DateTime.now(),
+          fileSize: fileSize,
+          cloudinaryPublicId: result.publicId,
+        ));
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1062,74 +745,48 @@ class _AddReportDialogState extends State<AddReportDialog> {
     } catch (e) {
       if (!retried) {
         // Retry once with a fresh path to avoid stale resumable session
-        final retryName =
-            'retry_${DateTime.now().millisecondsSinceEpoch}_$fileName';
+        final retryName = 'retry_${DateTime.now().millisecondsSinceEpoch}_$fileName';
         await _uploadFile(file, retryName, retried: true);
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Error uploading file: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error uploading file: $e')),
+      );
     } finally {
-      if (mounted)
-        setState(() {
-          _isUploading = false;
-          _uploadProgress = null;
-        });
+      if (mounted) setState(() { _isUploading = false; _uploadProgress = null; });
     }
   }
 
-  Future<void> _uploadFileFromBytes(
-    Uint8List bytes,
-    String fileName, {
-    bool retried = false,
-  }) async {
+  Future<void> _uploadFileFromBytes(Uint8List bytes, String fileName, {bool retried = false}) async {
     try {
       if (bytes.isEmpty) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Selected file is empty')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Selected file is empty')),
+        );
         return;
       }
-      setState(() {
-        _isUploading = true;
-        _uploadProgress = null;
-      });
+      setState(() { _isUploading = true; _uploadProgress = null; });
       final fileSize = bytes.length;
       final fileExtension = fileName.toLowerCase().split('.').last;
-
+      
       // Different size limits based on file type
       final bool isPdf = ['pdf', 'doc', 'docx'].contains(fileExtension);
       final maxSizeMB = isPdf ? 10 : 5;
-
+      
       if (fileSize > maxSizeMB * 1024 * 1024) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('File size must be less than ${maxSizeMB}MB'),
-            ),
+            SnackBar(content: Text('File size must be less than ${maxSizeMB}MB')),
           );
         }
         return;
       }
 
       // Validate file type
-      if (![
-        'pdf',
-        'doc',
-        'docx',
-        'jpg',
-        'jpeg',
-        'png',
-        'gif',
-      ].contains(fileExtension)) {
+      if (!['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'gif'].contains(fileExtension)) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Only PDF, DOC, DOCX, JPG, PNG, GIF files are allowed',
-              ),
-            ),
+            const SnackBar(content: Text('Only PDF, DOC, DOCX, JPG, PNG, GIF files are allowed')),
           );
         }
         return;
@@ -1137,10 +794,7 @@ class _AddReportDialogState extends State<AddReportDialog> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Uploading file...'),
-            duration: Duration(seconds: 2),
-          ),
+          const SnackBar(content: Text('Uploading file...'), duration: Duration(seconds: 2)),
         );
       }
 
@@ -1157,18 +811,16 @@ class _AddReportDialogState extends State<AddReportDialog> {
         final newAttachment = ReportAttachment(
           fileName: fileName,
           fileUrl: downloadUrl,
-          fileType: ['pdf', 'doc', 'docx'].contains(fileExtension)
-              ? fileExtension
-              : 'image',
+          fileType: ['pdf', 'doc', 'docx'].contains(fileExtension) ? fileExtension : 'image',
           uploadedAt: DateTime.now(),
           fileSize: fileSize,
           cloudinaryPublicId: result.publicId,
         );
-
+        
         setState(() {
           _attachments.add(newAttachment);
         });
-
+        
         // Show success message
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1178,22 +830,17 @@ class _AddReportDialogState extends State<AddReportDialog> {
       }
     } catch (e) {
       if (!retried) {
-        final retryName =
-            'retry_${DateTime.now().millisecondsSinceEpoch}_$fileName';
+        final retryName = 'retry_${DateTime.now().millisecondsSinceEpoch}_$fileName';
         await _uploadFileFromBytes(bytes, retryName, retried: true);
         return;
       }
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error uploading file: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error uploading file: $e')),
+        );
       }
     } finally {
-      if (mounted)
-        setState(() {
-          _isUploading = false;
-          _uploadProgress = null;
-        });
+      if (mounted) setState(() { _isUploading = false; _uploadProgress = null; });
     }
   }
 
@@ -1203,9 +850,7 @@ class _AddReportDialogState extends State<AddReportDialog> {
     if (_attachments.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Please upload at least one file (PDF or images)'),
-          ),
+          const SnackBar(content: Text('Please upload at least one file (PDF or images)')),
         );
       }
       return;
@@ -1215,9 +860,8 @@ class _AddReportDialogState extends State<AddReportDialog> {
 
     try {
       // Generate a title from report type and date if title is not provided
-      final generatedTitle =
-          '$_reportType - ${_dateGenerated.day}/${_dateGenerated.month}/${_dateGenerated.year}';
-
+      final generatedTitle = '${_reportType} - ${_dateGenerated.day}/${_dateGenerated.month}/${_dateGenerated.year}';
+      
       final report = Report(
         patientId: widget.patientId,
         doctorId: _doctorId.text.trim(),
@@ -1240,9 +884,9 @@ class _AddReportDialogState extends State<AddReportDialog> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Error saving report: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error saving report: $e')),
+      );
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
