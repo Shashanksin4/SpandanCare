@@ -23,13 +23,21 @@ class PrescriptionDetailsDialog extends StatelessWidget {
     final isMobile = screenWidth < 600;
     
     return Dialog(
-      child: Container(
-        width: isMobile ? screenWidth * 0.95 : screenWidth * 0.7,
-        height: isMobile ? screenHeight * 0.9 : screenHeight * 0.8,
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 8 : 40,
+        vertical: isMobile ? 8 : 40,
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: isMobile ? screenWidth * 0.95 : screenWidth * 0.7,
+          maxHeight: isMobile ? screenHeight * 0.9 : screenHeight * 0.8,
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -57,7 +65,7 @@ class PrescriptionDetailsDialog extends StatelessWidget {
               ],
             ),
             const Divider(),
-            Expanded(
+            Flexible(
               child: SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,47 +84,91 @@ class PrescriptionDetailsDialog extends StatelessWidget {
                     const SizedBox(height: 16),
                     const Text('Medications:', style: TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
-                    Card(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: DataTable(
-                          columnSpacing: 20,
-                          headingRowColor: MaterialStateProperty.all(Colors.grey[100]),
-                          columns: const [
-                            DataColumn(label: Text('Medicine', style: TextStyle(fontWeight: FontWeight.bold))),
-                            DataColumn(label: Text('Dosage', style: TextStyle(fontWeight: FontWeight.bold))),
-                            DataColumn(label: Text('Frequency', style: TextStyle(fontWeight: FontWeight.bold))),
-                            DataColumn(label: Text('Duration', style: TextStyle(fontWeight: FontWeight.bold))),
-                          ],
-                          rows: prescription.medications.map((med) => DataRow(
-                            cells: [
-                              DataCell(Text(med.name)),
-                              DataCell(Text(med.dosage)),
-                              DataCell(Text(med.frequency)),
-                              DataCell(Text(med.duration)),
-                            ],
-                          )).toList(),
-                        ),
-                      ),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isMobile = constraints.maxWidth < 600;
+                        if (isMobile) {
+                          // Mobile: Show as cards instead of table
+                          return Column(
+                            children: prescription.medications.asMap().entries.map((entry) {
+                              final med = entry.value;
+                              return Card(
+                                margin: const EdgeInsets.only(bottom: 8),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('${entry.key + 1}. ${med.name}', 
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                                      const SizedBox(height: 8),
+                                      _buildMedicationRow('Dosage', med.dosage),
+                                      _buildMedicationRow('Frequency', med.frequency),
+                                      _buildMedicationRow('Duration', med.duration),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          );
+                        } else {
+                          // Desktop: Show as table
+                          return Card(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: DataTable(
+                                columnSpacing: 20,
+                                headingRowColor: MaterialStateProperty.all(Colors.grey[100]),
+                                columns: const [
+                                  DataColumn(label: Text('Medicine', style: TextStyle(fontWeight: FontWeight.bold))),
+                                  DataColumn(label: Text('Dosage', style: TextStyle(fontWeight: FontWeight.bold))),
+                                  DataColumn(label: Text('Frequency', style: TextStyle(fontWeight: FontWeight.bold))),
+                                  DataColumn(label: Text('Duration', style: TextStyle(fontWeight: FontWeight.bold))),
+                                ],
+                                rows: prescription.medications.map((med) => DataRow(
+                                  cells: [
+                                    DataCell(Text(med.name)),
+                                    DataCell(Text(med.dosage)),
+                                    DataCell(Text(med.frequency)),
+                                    DataCell(Text(med.duration)),
+                                  ],
+                                )).toList(),
+                              ),
+                            ),
+                          );
+                        }
+                      },
                     ),
                     if (prescription.attachments?.isNotEmpty == true) ...[
                       const SizedBox(height: 16),
                       const Text('Attachments:', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
                       ...prescription.attachments!.asMap().entries.map((entry) {
                         final idx = entry.key;
                         final attachment = entry.value;
+                        final fileType = attachment.fileType.toLowerCase();
+                        final fileName = attachment.fileName.toLowerCase();
+                        final isImage = fileType == 'image' || 
+                            ['jpg', 'jpeg', 'png', 'gif', 'webp'].any((ext) => fileName.endsWith('.$ext'));
+                        final isVideo = fileType == 'video' || 
+                            ['mp4', 'avi', 'mov', 'mkv', 'webm', '3gp'].any((ext) => fileName.endsWith('.$ext'));
+                        final isPdf = fileType == 'pdf' || fileName.endsWith('.pdf');
+                        final isWord = ['doc', 'docx'].any((ext) => fileName.endsWith('.$ext'));
+                        
                         return Card(
+                        margin: const EdgeInsets.only(bottom: 8),
                         child: ListTile(
                           leading: Icon(_getFileIcon(attachment.fileType)),
-                          title: Text(attachment.fileName),
+                          title: Text(attachment.fileName, maxLines: 2, overflow: TextOverflow.ellipsis),
                           subtitle: Text('${attachment.fileType.toUpperCase()} • ${_formatFileSize(attachment.fileSize)}'),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  icon: const Icon(Icons.open_in_new),
-                            onPressed: () => _downloadFile(attachment.fileUrl, attachment.fileName),
-                          ),
+                                  icon: Icon(isImage ? Icons.image : isVideo ? Icons.videocam : Icons.open_in_new),
+                                  tooltip: isImage ? 'View Image' : isVideo ? 'Play Video' : 'Open File',
+                                  onPressed: () => _viewMedia(context, attachment.fileUrl, attachment.fileName, isImage, isVideo, isPdf, isWord),
+                                ),
                                 IconButton(
                                   icon: const Icon(Icons.edit),
                                   onPressed: () async {
@@ -175,7 +227,8 @@ class PrescriptionDetailsDialog extends StatelessWidget {
                 ),
               ),
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -199,12 +252,144 @@ class PrescriptionDetailsDialog extends StatelessWidget {
     return '${(size / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
-  void _downloadFile(String url, String fileName) async {
-    try {
-      await OpenFile.open(url);
-    } catch (e) {
-      // Handle error
+  void _viewMedia(BuildContext context, String url, String fileName, bool isImage, bool isVideo, bool isPdf, bool isWord) async {
+    if (isImage) {
+      // Show image in full-screen viewer
+      _viewImage(context, url, fileName);
+    } else if (isVideo) {
+      // Open video in external player
+      try {
+        final uri = Uri.parse(url);
+        if (await canLaunchUrl(uri)) {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        } else {
+          throw Exception('Cannot open video URL');
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Error opening video: $e')),
+          );
+        }
+      }
+    } else {
+      // For PDFs, Word docs, and other files - open in external browser
+      try {
+        final uri = Uri.parse(url);
+        if (await canLaunchUrl(uri)) {
+          // Use platformDefault mode which will open in browser on mobile
+          await launchUrl(
+            uri,
+            mode: LaunchMode.platformDefault,
+          );
+        } else {
+          throw Exception('Cannot open file URL');
+        }
+      } catch (e) {
+        // Fallback: try external application mode
+        try {
+          final uri = Uri.parse(url);
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        } catch (e2) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Error opening file: ${e2.toString()}')),
+            );
+          }
+        }
+      }
     }
+  }
+
+  Widget _buildMedicationRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 80,
+            child: Text('$label:', style: const TextStyle(fontWeight: FontWeight.w500)),
+          ),
+          Expanded(child: Text(value)),
+        ],
+      ),
+    );
+  }
+
+  void _viewImage(BuildContext context, String imageUrl, String fileName) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: const EdgeInsets.all(0),
+        child: SizedBox(
+          width: MediaQuery.of(context).size.width,
+          height: MediaQuery.of(context).size.height,
+          child: Stack(
+            children: [
+              InteractiveViewer(
+                minScale: 0.5,
+                maxScale: 4.0,
+                child: Center(
+                  child: Image.network(
+                    imageUrl,
+                    fit: BoxFit.contain,
+                    loadingBuilder: (context, child, loadingProgress) {
+                      if (loadingProgress == null) return child;
+                      return Center(
+                        child: CircularProgressIndicator(
+                          value: loadingProgress.expectedTotalBytes != null
+                              ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
+                              : null,
+                        ),
+                      );
+                    },
+                    errorBuilder: (context, error, stackTrace) {
+                      return const Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.broken_image, color: Colors.white, size: 64),
+                            SizedBox(height: 16),
+                            Text('Failed to load image', style: TextStyle(color: Colors.white)),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 40,
+                right: 20,
+                child: IconButton(
+                  icon: const Icon(Icons.close, color: Colors.white, size: 30),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ),
+              Positioned(
+                bottom: 40,
+                left: 20,
+                right: 20,
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    fileName,
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

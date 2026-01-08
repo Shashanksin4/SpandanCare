@@ -24,13 +24,21 @@ class ReportDetailsDialog extends StatelessWidget {
     final isMobile = screenWidth < 600;
     
     return Dialog(
-      child: Container(
-        width: isMobile ? screenWidth * 0.95 : screenWidth * 0.7,
-        height: isMobile ? screenHeight * 0.9 : screenHeight * 0.8,
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 8 : 40,
+        vertical: isMobile ? 8 : 40,
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: isMobile ? screenWidth * 0.95 : screenWidth * 0.7,
+          maxHeight: isMobile ? screenHeight * 0.9 : screenHeight * 0.8,
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -58,7 +66,7 @@ class ReportDetailsDialog extends StatelessWidget {
               ],
             ),
             const Divider(),
-            Expanded(
+            Flexible(
               child: SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -100,41 +108,37 @@ class ReportDetailsDialog extends StatelessWidget {
                     if (report.attachments?.isNotEmpty == true) ...[
                       const SizedBox(height: 16),
                       const Text('Attachments:', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
                       ...report.attachments!.asMap().entries.map((entry) {
                         final idx = entry.key;
                         final attachment = entry.value;
+                        final fileType = attachment.fileType.toLowerCase();
+                        final fileName = attachment.fileName.toLowerCase();
+                        final isImage = fileType == 'image' || 
+                            ['jpg', 'jpeg', 'png', 'gif', 'webp'].any((ext) => fileName.endsWith('.$ext'));
+                        final isVideo = fileType == 'video' || 
+                            ['mp4', 'avi', 'mov', 'mkv', 'webm', '3gp'].any((ext) => fileName.endsWith('.$ext'));
+                        final isPdf = fileType == 'pdf' || fileName.endsWith('.pdf');
+                        final isWord = ['doc', 'docx'].any((ext) => fileName.endsWith('.$ext'));
+                        
                         return Card(
+                        margin: const EdgeInsets.only(bottom: 8),
                         child: ListTile(
                           leading: Icon(_getFileIcon(attachment.fileType)),
-                          title: Text(attachment.fileName),
+                          title: Text(attachment.fileName, maxLines: 2, overflow: TextOverflow.ellipsis),
                           subtitle: Text('${attachment.fileType.toUpperCase()} • ${_formatFileSize(attachment.fileSize)}'),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  icon: const Icon(Icons.open_in_new),
-                            onPressed: () => _downloadFile(attachment.fileUrl, attachment.fileName),
+                                  icon: Icon(isImage ? Icons.image : isVideo ? Icons.videocam : Icons.open_in_new),
+                                  tooltip: isImage ? 'View Image' : isVideo ? 'Play Video' : 'Open File',
+                                  onPressed: () => _viewMedia(context, attachment.fileUrl, attachment.fileName, isImage, isVideo, isPdf, isWord),
                                 ),
                                 IconButton(
                                   tooltip: 'Send via WhatsApp',
                                   icon: const Icon(Icons.share),
-                                  onPressed: () async {
-                                    final snap = await FirebaseFirestore.instance.collection('patients').doc(report.patientId).get();
-                                    final patient = Patient.fromMap(snap.id, snap.data() ?? {});
-                                    final to = patient.familyMobile ?? patient.telephoneNo;
-                                    if ((to ?? '').isEmpty) return;
-                                    final isDoc = ['pdf','doc','docx'].contains(attachment.fileType);
-                                    try {
-                                      if (isDoc) {
-                                        await WhatsAppService.sendDocument(to: to!, link: attachment.fileUrl, filename: attachment.fileName, caption: report.title);
-                                      } else {
-                                        await WhatsAppService.sendImage(to: to!, link: attachment.fileUrl, caption: report.title);
-                                      }
-                                      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sent via WhatsApp')));
-                                    } catch (e) {
-                                      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('WhatsApp send failed: $e')));
-                                    }
-                                  },
+                                  onPressed: () => _shareViaWhatsApp(context, report.patientId, attachment.fileUrl, attachment.fileName, report.title, attachment.fileType),
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.edit),
@@ -202,7 +206,8 @@ class ReportDetailsDialog extends StatelessWidget {
                 ),
               ),
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -226,12 +231,216 @@ class ReportDetailsDialog extends StatelessWidget {
     return '${(size / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
-  void _downloadFile(String url, String fileName) async {
-    try {
-      await OpenFile.open(url);
-    } catch (e) {
-      // Handle error
+  void _viewMedia(BuildContext context, String url, String fileName, bool isImage, bool isVideo, bool isPdf, bool isWord) async {
+    if (isImage) {
+      // Show image in full-screen viewer
+      _viewImage(context, url, fileName);
+    } else if (isVideo) {
+      // Open video in external player
+      try {
+        final uri = Uri.parse(url);
+        if (await canLaunchUrl(uri)) {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        } else {
+          throw Exception('Cannot open video URL');
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Error opening video: $e')),
+          );
+        }
+      }
+    } else {
+      // For PDFs, Word docs, and other files - open in external browser
+      try {
+        final uri = Uri.parse(url);
+        if (await canLaunchUrl(uri)) {
+          // Use platformDefault mode which will open in browser on mobile
+          await launchUrl(
+            uri,
+            mode: LaunchMode.platformDefault,
+          );
+        } else {
+          throw Exception('Cannot open file URL');
+        }
+      } catch (e) {
+        // Fallback: try external application mode
+        try {
+          final uri = Uri.parse(url);
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        } catch (e2) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Error opening file: ${e2.toString()}')),
+            );
+          }
+        }
+      }
     }
+  }
+
+  void _viewImage(BuildContext context, String imageUrl, String fileName) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: const EdgeInsets.all(0),
+        child: SizedBox(
+          width: MediaQuery.of(context).size.width,
+          height: MediaQuery.of(context).size.height,
+          child: Stack(
+            children: [
+              InteractiveViewer(
+                minScale: 0.5,
+                maxScale: 4.0,
+                child: Center(
+                  child: Image.network(
+                    imageUrl,
+                    fit: BoxFit.contain,
+                    loadingBuilder: (context, child, loadingProgress) {
+                      if (loadingProgress == null) return child;
+                      return Center(
+                        child: CircularProgressIndicator(
+                          value: loadingProgress.expectedTotalBytes != null
+                              ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
+                              : null,
+                        ),
+                      );
+                    },
+                    errorBuilder: (context, error, stackTrace) {
+                      return const Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.broken_image, color: Colors.white, size: 64),
+                            SizedBox(height: 16),
+                            Text('Failed to load image', style: TextStyle(color: Colors.white)),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 40,
+                right: 20,
+                child: IconButton(
+                  icon: const Icon(Icons.close, color: Colors.white, size: 30),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ),
+              Positioned(
+                bottom: 40,
+                left: 20,
+                right: 20,
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    fileName,
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _shareViaWhatsApp(BuildContext context, String patientId, String fileUrl, String fileName, String caption, String fileType) async {
+    try {
+      final snap = await FirebaseFirestore.instance.collection('patients').doc(patientId).get();
+      final patient = Patient.fromMap(snap.id, snap.data() ?? {});
+      final to = patient.familyMobile ?? patient.telephoneNo;
+      if ((to ?? '').isEmpty) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Family mobile number not set')),
+          );
+        }
+        return;
+      }
+
+      final normalizedNumber = _normalizePhoneNumber(to!);
+      final message = '$caption\n\n$fileUrl';
+      final encodedMessage = Uri.encodeComponent(message);
+      bool success = false;
+      
+      // On mobile, try WhatsApp app scheme first
+      if (Platform.isAndroid || Platform.isIOS) {
+        try {
+          final appUri = Uri.parse('whatsapp://send?phone=$normalizedNumber&text=$encodedMessage');
+          // Try to launch directly - canLaunchUrl may not work for custom schemes
+          await launchUrl(appUri, mode: LaunchMode.externalApplication);
+          success = true;
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Opening WhatsApp...')),
+            );
+          }
+        } catch (e) {
+          // If app scheme fails, try wa.me
+          print('WhatsApp app scheme failed, trying wa.me: $e');
+        }
+      }
+      
+      // Fallback to wa.me (works on mobile and web, redirects to app on mobile)
+      if (!success) {
+        try {
+          final webUri = Uri.parse('https://wa.me/$normalizedNumber?text=$encodedMessage');
+          if (await canLaunchUrl(webUri)) {
+            await launchUrl(
+              webUri,
+              mode: Platform.isAndroid || Platform.isIOS 
+                  ? LaunchMode.externalApplication 
+                  : LaunchMode.platformDefault,
+            );
+            success = true;
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Opening WhatsApp...')),
+              );
+            }
+          } else {
+            throw Exception('Cannot launch wa.me URL');
+          }
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Error opening WhatsApp: $e')),
+            );
+          }
+        }
+      }
+      
+      if (!success && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to open WhatsApp. Please install WhatsApp.')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('WhatsApp send failed: $e')),
+        );
+      }
+    }
+  }
+
+  String _normalizePhoneNumber(String raw) {
+    // Remove all non-digit characters
+    String digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    // Remove leading zeros
+    digits = digits.replaceFirst(RegExp(r'^0+'), '');
+    return digits;
   }
 }
 
@@ -247,6 +456,7 @@ class _AddReportDialogState extends State<AddReportDialog> {
   final _formKey = GlobalKey<FormState>();
   final TextEditingController _title = TextEditingController();
   final TextEditingController _doctorId = TextEditingController();
+  final TextEditingController _customTypeController = TextEditingController();
   String _reportType = 'Lab Report';
   DateTime _dateGenerated = DateTime.now();
   final List<ReportAttachment> _attachments = [];
@@ -254,7 +464,7 @@ class _AddReportDialogState extends State<AddReportDialog> {
   bool _isUploading = false;
   double? _uploadProgress; // 0.0 - 1.0
 
-  final List<String> _reportTypes = [
+  List<String> _reportTypes = [
     'Lab Report',
     'X-Ray',
     'CT Scan',
@@ -270,6 +480,83 @@ class _AddReportDialogState extends State<AddReportDialog> {
 
   CollectionReference<Map<String, Object?>> get _reports =>
       FirebaseFirestore.instance.collection('reports');
+  
+  CollectionReference<Map<String, Object?>> get _customTypes =>
+      FirebaseFirestore.instance.collection('custom_report_types');
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCustomTypes();
+  }
+
+  Future<void> _loadCustomTypes() async {
+    try {
+      final snapshot = await _customTypes.get();
+      final customTypes = snapshot.docs
+          .map((doc) => doc.data()['type'] as String)
+          .where((type) => type.isNotEmpty)
+          .toList();
+      
+      if (customTypes.isNotEmpty) {
+        setState(() {
+          // Remove "Other" temporarily, add custom types, then add "Other" back
+          _reportTypes.remove('Other');
+          _reportTypes.addAll(customTypes);
+          _reportTypes.add('Other');
+        });
+      }
+    } catch (e) {
+      // Ignore errors, use default types
+    }
+  }
+
+  Future<void> _addCustomType(String customType) async {
+    if (customType.trim().isEmpty) return;
+    
+    final trimmedType = customType.trim();
+    
+    // Check if type already exists
+    if (_reportTypes.contains(trimmedType)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Report type "$trimmedType" already exists')),
+      );
+      return;
+    }
+
+    try {
+      // Add to Firestore
+      await _customTypes.add({
+        'type': trimmedType,
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+
+      // Update local list
+      setState(() {
+        _reportTypes.remove('Other');
+        _reportTypes.add(trimmedType);
+        _reportTypes.add('Other');
+        _reportType = trimmedType;
+        _customTypeController.clear();
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Report type "$trimmedType" added successfully')),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error adding custom type: $e')),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _doctorId.dispose();
+    _customTypeController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -308,8 +595,49 @@ class _AddReportDialogState extends State<AddReportDialog> {
                           value: type,
                           child: Text(type),
                         )).toList(),
-                        onChanged: (value) => setState(() => _reportType = value!),
+                        onChanged: (value) => setState(() {
+                          _reportType = value!;
+                          if (value != 'Other') {
+                            _customTypeController.clear();
+                          }
+                        }),
                       ),
+                      if (_reportType == 'Other') ...[
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                controller: _customTypeController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Enter Custom Report Type',
+                                  hintText: 'e.g., ECG, Echo, etc.',
+                                ),
+                                validator: (value) {
+                                  if (_reportType == 'Other' && (value?.isEmpty ?? true)) {
+                                    return 'Please enter a custom report type';
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              icon: const Icon(Icons.add),
+                              tooltip: 'Add Custom Type',
+                              onPressed: () {
+                                if (_customTypeController.text.trim().isNotEmpty) {
+                                  _addCustomType(_customTypeController.text);
+                                } else {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('Please enter a report type')),
+                                  );
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _doctorId,
@@ -856,16 +1184,37 @@ class _AddReportDialogState extends State<AddReportDialog> {
       return;
     }
 
+    // If "Other" is selected, use custom type if provided
+    String reportTypeToSave = _reportType;
+    if (_reportType == 'Other') {
+      if (_customTypeController.text.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please enter a custom report type')),
+        );
+        return;
+      }
+      final customType = _customTypeController.text.trim();
+      
+      // Add custom type if it doesn't exist
+      if (!_reportTypes.contains(customType)) {
+        await _addCustomType(customType);
+        // After adding, the type is already set in _reportType by _addCustomType
+        reportTypeToSave = customType;
+      } else {
+        reportTypeToSave = customType;
+      }
+    }
+
     setState(() => _isLoading = true);
 
     try {
       // Generate a title from report type and date if title is not provided
-      final generatedTitle = '${_reportType} - ${_dateGenerated.day}/${_dateGenerated.month}/${_dateGenerated.year}';
+      final generatedTitle = '${reportTypeToSave} - ${_dateGenerated.day}/${_dateGenerated.month}/${_dateGenerated.year}';
       
       final report = Report(
         patientId: widget.patientId,
         doctorId: _doctorId.text.trim(),
-        reportType: _reportType,
+        reportType: reportTypeToSave,
         title: generatedTitle,
         content: 'File-based report',
         dateGenerated: _dateGenerated,

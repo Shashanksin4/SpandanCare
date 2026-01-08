@@ -154,7 +154,7 @@ class _DailyVitalsTabState extends State<DailyVitalsTab> {
           cells: [
             DataCell(Text('${vital.date.day}/${vital.date.month}/${vital.date.year}')),
             DataCell(Text(_formatTime(vital.recordedTime))),
-            DataCell(Text(vital.pulse.toString(),
+            DataCell(Text(vital.pulseDisplay,
                 style: TextStyle(color: vital.isValidPulse ? null : Colors.red))),
             DataCell(Text(vital.bloodPressure,
                 style: TextStyle(color: vital.isValidBP ? null : Colors.red))),
@@ -163,9 +163,9 @@ class _DailyVitalsTabState extends State<DailyVitalsTab> {
             DataCell(Text(vital.respirationDisplay,
                 style: TextStyle(color: vital.isValidRespiration ? null : Colors.red))),
             DataCell(Text(vital.bowelMovementDisplay)),
-            DataCell(Text(vital.totalFeeding.toStringAsFixed(1))),
-            DataCell(Text(vital.input.toStringAsFixed(1))),
-            DataCell(Text(vital.urineOutput.toStringAsFixed(1))),
+            DataCell(Text(vital.totalFeedingDisplay)),
+            DataCell(Text(vital.inputDisplay)),
+            DataCell(Text(vital.urineOutputDisplay)),
             DataCell(Text(vital.recordedBy ?? 'Unknown')),
             if (!widget.isStaff)
               DataCell(Row(
@@ -259,7 +259,7 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
   final TextEditingController _notesController = TextEditingController();
   final TextEditingController _recordedByController = TextEditingController();
   
-  String _bowelMovement = 'Normal';
+  String _bowelMovement = 'None';
 
   DateTime _selectedDate = DateTime.now();
   bool _isLoading = false;
@@ -280,15 +280,15 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
 
   void _populateFields() {
     final vital = widget.existingVital!;
-    _pulseController.text = vital.pulse.toString();
-    _systolicBPController.text = vital.systolicBP.toString();
-    _diastolicBPController.text = vital.diastolicBP.toString();
-    _temperatureController.text = vital.temperature.toString();
-    _respirationController.text = vital.respiration.toString();
-    _bowelMovement = vital.bowelMovement;
-    _totalFeedingController.text = vital.totalFeeding.toString();
-    _inputController.text = vital.input.toString();
-    _urineOutputController.text = vital.urineOutput.toString();
+    _pulseController.text = vital.pulse?.toString() ?? '';
+    _systolicBPController.text = vital.systolicBP?.toString() ?? '';
+    _diastolicBPController.text = vital.diastolicBP?.toString() ?? '';
+    _temperatureController.text = vital.temperature?.toString() ?? '';
+    _respirationController.text = vital.respiration?.toString() ?? '';
+    _bowelMovement = vital.bowelMovement ?? 'None';
+    _totalFeedingController.text = vital.totalFeeding?.toString() ?? '';
+    _inputController.text = vital.input?.toString() ?? '';
+    _urineOutputController.text = vital.urineOutput?.toString() ?? '';
     _notesController.text = vital.notes ?? '';
     _recordedByController.text = vital.recordedBy ?? '';
     _selectedDate = vital.date;
@@ -361,8 +361,8 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
                               ),
                               keyboardType: TextInputType.number,
                               validator: (value) {
-                                if (value?.isEmpty == true) return 'Required';
-                                final pulse = int.tryParse(value!);
+                                if (value?.isEmpty == true || value == null) return null;
+                                final pulse = int.tryParse(value);
                                 if (pulse == null) return 'Enter valid number';
                                 if (pulse < 40 || pulse > 200) return 'Pulse should be 40-200 bpm';
                                 return null;
@@ -380,8 +380,8 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
                               ),
                               keyboardType: TextInputType.number,
                               validator: (value) {
-                                if (value?.isEmpty == true) return 'Required';
-                                final bp = int.tryParse(value!);
+                                if (value?.isEmpty == true || value == null) return null;
+                                final bp = int.tryParse(value);
                                 if (bp == null) return 'Enter valid number';
                                 if (bp < 70 || bp > 250) return 'Systolic BP should be 70-250 mmHg';
                                 return null;
@@ -399,8 +399,8 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
                               ),
                               keyboardType: TextInputType.number,
                               validator: (value) {
-                                if (value?.isEmpty == true) return 'Required';
-                                final bp = int.tryParse(value!);
+                                if (value?.isEmpty == true || value == null) return null;
+                                final bp = int.tryParse(value);
                                 if (bp == null) return 'Enter valid number';
                                 if (bp < 40 || bp > 150) return 'Diastolic BP should be 40-150 mmHg';
                                 return null;
@@ -425,8 +425,8 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
                               ),
                               keyboardType: TextInputType.numberWithOptions(decimal: true),
                               validator: (value) {
-                                if (value?.isEmpty == true) return 'Required';
-                                final temp = double.tryParse(value!);
+                                if (value?.isEmpty == true || value == null) return null;
+                                final temp = double.tryParse(value);
                                 if (temp == null) return 'Enter valid number';
                                 if (temp < 95 || temp > 105) return 'Temperature should be 95-105°F';
                                 return null;
@@ -444,8 +444,8 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
                               ),
                               keyboardType: TextInputType.number,
                               validator: (value) {
-                                if (value?.isEmpty == true) return 'Required';
-                                final resp = int.tryParse(value!);
+                                if (value?.isEmpty == true || value == null) return null;
+                                final resp = int.tryParse(value);
                                 if (resp == null) return 'Enter valid number';
                                 if (resp < 12 || resp > 30) return 'Respiration should be 12-30 bpm';
                                 return null;
@@ -489,8 +489,8 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
                               ),
                               keyboardType: TextInputType.numberWithOptions(decimal: true),
                               validator: (value) {
-                                if (value?.isEmpty == true) return 'Required';
-                                final feeding = double.tryParse(value!);
+                                if (value?.isEmpty == true || value == null) return null;
+                                final feeding = double.tryParse(value);
                                 if (feeding == null) return 'Enter valid number';
                                 if (feeding < 0) return 'Cannot be negative';
                                 return null;
@@ -508,8 +508,8 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
                               ),
                               keyboardType: TextInputType.numberWithOptions(decimal: true),
                               validator: (value) {
-                                if (value?.isEmpty == true) return 'Required';
-                                final input = double.tryParse(value!);
+                                if (value?.isEmpty == true || value == null) return null;
+                                final input = double.tryParse(value);
                                 if (input == null) return 'Enter valid number';
                                 if (input < 0) return 'Cannot be negative';
                                 return null;
@@ -527,8 +527,8 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
                               ),
                               keyboardType: TextInputType.numberWithOptions(decimal: true),
                               validator: (value) {
-                                if (value?.isEmpty == true) return 'Required';
-                                final output = double.tryParse(value!);
+                                if (value?.isEmpty == true || value == null) return null;
+                                final output = double.tryParse(value);
                                 if (output == null) return 'Enter valid number';
                                 if (output < 0) return 'Cannot be negative';
                                 return null;
@@ -551,7 +551,7 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
                           hintText: 'e.g., Dr. Smith',
                         ),
                         enabled: !widget.isStaff,
-                        validator: (value) => value?.isEmpty == true ? 'Required' : null,
+                        validator: (value) => null,
                       ),
 
                       const SizedBox(height: 16),
@@ -599,17 +599,17 @@ class _AddVitalsDialogState extends State<AddVitalsDialog> {
       final vital = DailyVitals(
         patientId: widget.patientId,
         date: _selectedDate,
-        pulse: int.parse(_pulseController.text),
-        systolicBP: int.parse(_systolicBPController.text),
-        diastolicBP: int.parse(_diastolicBPController.text),
-        temperature: double.parse(_temperatureController.text),
+        pulse: _pulseController.text.trim().isEmpty ? null : int.tryParse(_pulseController.text.trim()),
+        systolicBP: _systolicBPController.text.trim().isEmpty ? null : int.tryParse(_systolicBPController.text.trim()),
+        diastolicBP: _diastolicBPController.text.trim().isEmpty ? null : int.tryParse(_diastolicBPController.text.trim()),
+        temperature: _temperatureController.text.trim().isEmpty ? null : double.tryParse(_temperatureController.text.trim()),
         bowelMovement: _bowelMovement,
-        respiration: int.parse(_respirationController.text),
-        totalFeeding: double.parse(_totalFeedingController.text),
-        input: double.parse(_inputController.text),
-        urineOutput: double.parse(_urineOutputController.text),
+        respiration: _respirationController.text.trim().isEmpty ? null : int.tryParse(_respirationController.text.trim()),
+        totalFeeding: _totalFeedingController.text.trim().isEmpty ? null : double.tryParse(_totalFeedingController.text.trim()),
+        input: _inputController.text.trim().isEmpty ? null : double.tryParse(_inputController.text.trim()),
+        urineOutput: _urineOutputController.text.trim().isEmpty ? null : double.tryParse(_urineOutputController.text.trim()),
         notes: _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
-        recordedBy: _recordedByController.text.trim(),
+        recordedBy: _recordedByController.text.trim().isEmpty ? null : _recordedByController.text.trim(),
         recordedTime: widget.existingVital?.recordedTime ?? DateTime.now(),
       );
 
