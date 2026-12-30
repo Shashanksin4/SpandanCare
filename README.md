@@ -111,6 +111,7 @@ https://docs.flutter.dev/get-started.
 
 ## Contributors
 
+- [![Shashanksin4](https://avatars.githubusercontent.com/u/143224651?s=64&v=4)](https://github.com/Shashanksin4) [Shashanksin4](https://github.com/Shashanksin4)
 - [![Tisha-Malkani](https://avatars.githubusercontent.com/u/140828538?s=64&v=4)](https://github.com/Tisha-Malkani) [Tisha Malkani (@Tisha-Malkani)](https://github.com/Tisha-Malkani)
 - [![Srishtiops](https://avatars.githubusercontent.com/u/141139224?s=64&v=4)](https://github.com/Srishtiops) [Srishti Ray (@Srishtiops)](https://github.com/Srishtiops)
 - [![Swarali-31](https://avatars.githubusercontent.com/u/75970656?s=64&v=4)](https://github.com/Swarali-31) [Swarali Bhalerao (@Swarali-31)](https://github.com/Swarali-31)
