@@ -597,11 +597,7 @@ class _PrescriptionsTabState extends State<PrescriptionsTab> {
       for (final att in attachments) {
         final pid = att.cloudinaryPublicId;
         if (pid != null && pid.isNotEmpty) {
-          try {
-            await CloudinaryDeletion.deleteByPublicId(pid);
-          } catch (_) {
-            // ignore individual attachment deletion errors
-          }
+          await CloudinaryDeletion.deleteByPublicId(pid);
         }
       }
 
@@ -776,11 +772,7 @@ class _ReportsTabState extends State<ReportsTab> {
       for (final att in attachments) {
         final pid = att.cloudinaryPublicId;
         if (pid != null && pid.isNotEmpty) {
-          try {
-            await CloudinaryDeletion.deleteByPublicId(pid);
-          } catch (_) {
-            // ignore individual attachment deletion errors
-          }
+          await CloudinaryDeletion.deleteByPublicId(pid);
         }
       }
 
@@ -917,5 +909,4 @@ class _ReportsTabState extends State<ReportsTab> {
     );
   }
 }
-
 

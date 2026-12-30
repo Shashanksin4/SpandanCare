@@ -187,7 +187,14 @@ class ReportDetailsDialog extends StatelessWidget {
                                       if ((attachment.cloudinaryPublicId ?? '').isNotEmpty) {
                                         await CloudinaryDeletion.deleteByPublicId(attachment.cloudinaryPublicId!);
                                       }
-                                    } catch (_) {}
+                                    } catch (e) {
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text('Failed to delete attachment: $e')),
+                                        );
+                                      }
+                                      return;
+                                    }
                                     final updated = List<ReportAttachment>.from(report.attachments!);
                                     updated.removeAt(idx);
                                     await FirebaseFirestore.instance.collection('reports').doc(report.reportId).update({
@@ -788,7 +795,14 @@ class _AddReportDialogState extends State<AddReportDialog> {
                                         if ((attachment.cloudinaryPublicId ?? '').isNotEmpty) {
                                           await CloudinaryDeletion.deleteByPublicId(attachment.cloudinaryPublicId!);
                                         }
-                                      } catch (_) {}
+                                      } catch (e) {
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text('Failed to delete attachment: $e')),
+                                          );
+                                        }
+                                        return;
+                                      }
                                   setState(() {
                                     _attachments.removeAt(entry.key);
                                   });

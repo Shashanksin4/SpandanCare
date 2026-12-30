@@ -208,7 +208,14 @@ class PrescriptionDetailsDialog extends StatelessWidget {
                                       if ((attachment.cloudinaryPublicId ?? '').isNotEmpty) {
                                         await CloudinaryDeletion.deleteByPublicId(attachment.cloudinaryPublicId!);
                                       }
-                                    } catch (_) {}
+                                    } catch (e) {
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text('Failed to delete attachment: $e')),
+                                        );
+                                      }
+                                      return;
+                                    }
                                     final updated = List<PrescriptionAttachment>.from(prescription.attachments!);
                                     updated.removeAt(idx);
                                     await FirebaseFirestore.instance.collection('prescriptions').doc(prescription.prescriptionId).update({
@@ -680,7 +687,14 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
                                         if ((attachment.cloudinaryPublicId ?? '').isNotEmpty) {
                                           await CloudinaryDeletion.deleteByPublicId(attachment.cloudinaryPublicId!);
                                         }
-                                      } catch (_) {}
+                                      } catch (e) {
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text('Failed to delete attachment: $e')),
+                                          );
+                                        }
+                                        return;
+                                      }
                                   setState(() {
                                     _attachments.removeAt(entry.key);
                                   });

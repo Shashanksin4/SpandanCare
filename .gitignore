@@ -32,12 +32,19 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
+**/build/
+**/.gradle/
 
 # Symbolication related
 app.*.symbols
 
 # Obfuscation related
 app.*.map.json
+
+# Local configuration and macOS resource-fork files
+**/local.properties
+**/._*
+/firepit-log.txt
 
 # Android Studio will place build artifacts here
 /android/app/debug
